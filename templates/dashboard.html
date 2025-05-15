@@ -1,0 +1,370 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<title>Dashboard - User Management System</title>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 id="welcomeMessage">Welcome to Dashboard</h3>
+                <div id="userProfileBadge" class="badge bg-primary"></div>
+            </div>
+            <div class="card-body">
+                <div id="dashboardAlert" class="alert" style="display: none;"></div>
+                
+                <div class="row mb-4">
+                    <div class="col-md-4">
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <h5 class="card-title"><i data-feather="user"></i> Profile</h5>
+                                <p>View and update your profile information.</p>
+                                <a href="#" id="viewProfileBtn" class="btn btn-outline-primary">View Profile</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <h5 class="card-title"><i data-feather="key"></i> Security</h5>
+                                <p>Update your password and security settings.</p>
+                                <a href="#" id="securitySettingsBtn" class="btn btn-outline-primary">Security Settings</a>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <h5 class="card-title"><i data-feather="activity"></i> Activity</h5>
+                                <p>View your recent account activity.</p>
+                                <a href="#" id="viewActivityBtn" class="btn btn-outline-primary">View Activity</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Profile Section -->
+                <div id="profileSection" class="dashboard-section" style="display: none;">
+                    <h4>Your Profile</h4>
+                    <hr>
+                    <form id="profileForm">
+                        <div class="mb-3">
+                            <label for="profileFullName" class="form-label">Full Name</label>
+                            <input type="text" class="form-control" id="profileFullName">
+                        </div>
+                        <div class="mb-3">
+                            <label for="profileEmail" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="profileEmail">
+                        </div>
+                        <div class="mb-3">
+                            <p><strong>Authentication Method:</strong> <span id="profileAuthMethod"></span></p>
+                        </div>
+                        <div class="mb-3">
+                            <p><strong>Member Since:</strong> <span id="profileCreatedAt"></span></p>
+                        </div>
+                        <div class="mb-3">
+                            <p><strong>Last Login:</strong> <span id="profileLastLogin"></span></p>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Update Profile</button>
+                    </form>
+                </div>
+                
+                <!-- Security Section -->
+                <div id="securitySection" class="dashboard-section" style="display: none;">
+                    <h4>Security Settings</h4>
+                    <hr>
+                    <form id="passwordForm">
+                        <div class="mb-3">
+                            <label for="currentPassword" class="form-label">Current Password</label>
+                            <input type="password" class="form-control" id="currentPassword" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="newPassword" class="form-label">New Password</label>
+                            <input type="password" class="form-control" id="newPassword" required>
+                            <div class="form-text">Password must be at least 8 characters</div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="confirmNewPassword" class="form-label">Confirm New Password</label>
+                            <input type="password" class="form-control" id="confirmNewPassword" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Change Password</button>
+                    </form>
+                    
+                    <hr>
+                    <h5>Connected Accounts</h5>
+                    <div id="connectedAccounts">
+                        <p>Loading connected accounts...</p>
+                    </div>
+                </div>
+                
+                <!-- Activity Section -->
+                <div id="activitySection" class="dashboard-section" style="display: none;">
+                    <h4>Recent Activity</h4>
+                    <hr>
+                    <div id="activityLog">
+                        <p>Loading activity log...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize Feather icons
+        feather.replace();
+        
+        // Check if user is logged in
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            window.location.href = "{{ url_for('auth_bp.login_page') }}";
+            return;
+        }
+        
+        const userData = JSON.parse(localStorage.getItem('user_data') || '{}');
+        
+        // Display user data
+        document.getElementById('welcomeMessage').textContent = `Welcome, ${userData.full_name || userData.email}`;
+        document.getElementById('userProfileBadge').textContent = userData.email;
+        
+        // Setup section navigation
+        document.getElementById('viewProfileBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            showSection('profileSection');
+            loadProfileData();
+        });
+        
+        document.getElementById('securitySettingsBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            showSection('securitySection');
+            loadConnectedAccounts();
+        });
+        
+        document.getElementById('viewActivityBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            showSection('activitySection');
+            loadActivityLog();
+        });
+        
+        // Profile form submit handler
+        document.getElementById('profileForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            updateProfile();
+        });
+        
+        // Password form submit handler
+        document.getElementById('passwordForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            changePassword();
+        });
+        
+        // Load profile data initially
+        loadProfileData();
+        showSection('profileSection');
+    });
+    
+    function showSection(sectionId) {
+        // Hide all sections
+        document.querySelectorAll('.dashboard-section').forEach(section => {
+            section.style.display = 'none';
+        });
+        
+        // Show selected section
+        document.getElementById(sectionId).style.display = 'block';
+    }
+    
+    function loadProfileData() {
+        const token = localStorage.getItem('access_token');
+        
+        // Show loading state
+        document.getElementById('profileForm').classList.add('loading');
+        
+        fetch('/api/users/profile', {
+            method: 'GET',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Failed to load profile');
+            }
+            return response.json();
+        })
+        .then(data => {
+            // Populate form fields
+            document.getElementById('profileFullName').value = data.full_name || '';
+            document.getElementById('profileEmail').value = data.email || '';
+            document.getElementById('profileAuthMethod').textContent = data.provider || 'Local';
+            document.getElementById('profileCreatedAt').textContent = formatDate(data.created_at);
+            document.getElementById('profileLastLogin').textContent = formatDate(data.last_login_at);
+            
+            // Update local storage
+            localStorage.setItem('user_data', JSON.stringify(data));
+        })
+        .catch(error => {
+            showAlert('dashboardAlert', 'danger', `Error: ${error.message}`);
+        })
+        .finally(() => {
+            document.getElementById('profileForm').classList.remove('loading');
+        });
+    }
+    
+    function updateProfile() {
+        const token = localStorage.getItem('access_token');
+        const fullName = document.getElementById('profileFullName').value;
+        const email = document.getElementById('profileEmail').value;
+        
+        if (!fullName || !email) {
+            showAlert('dashboardAlert', 'danger', 'Full name and email are required');
+            return;
+        }
+        
+        fetch('/api/users/profile', {
+            method: 'PUT',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                full_name: fullName,
+                email: email
+            })
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Failed to update profile');
+            }
+            return response.json();
+        })
+        .then(data => {
+            showAlert('dashboardAlert', 'success', 'Profile updated successfully');
+            
+            // Update userData in local storage
+            const userData = JSON.parse(localStorage.getItem('user_data') || '{}');
+            userData.full_name = data.full_name;
+            userData.email = data.email;
+            localStorage.setItem('user_data', JSON.stringify(userData));
+            
+            // Update UI
+            document.getElementById('welcomeMessage').textContent = `Welcome, ${data.full_name}`;
+            document.getElementById('userProfileBadge').textContent = data.email;
+            document.getElementById('userFullName').textContent = data.full_name;
+        })
+        .catch(error => {
+            showAlert('dashboardAlert', 'danger', `Error: ${error.message}`);
+        });
+    }
+    
+    function changePassword() {
+        const token = localStorage.getItem('access_token');
+        const currentPassword = document.getElementById('currentPassword').value;
+        const newPassword = document.getElementById('newPassword').value;
+        const confirmNewPassword = document.getElementById('confirmNewPassword').value;
+        
+        if (newPassword !== confirmNewPassword) {
+            showAlert('dashboardAlert', 'danger', 'New passwords do not match');
+            return;
+        }
+        
+        if (newPassword.length < 8) {
+            showAlert('dashboardAlert', 'danger', 'Password must be at least 8 characters');
+            return;
+        }
+        
+        fetch('/api/users/password', {
+            method: 'PUT',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                current_password: currentPassword,
+                new_password: newPassword
+            })
+        })
+        .then(response => {
+            if (!response.ok) {
+                return response.json().then(err => {
+                    throw new Error(err.error || 'Failed to change password');
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            showAlert('dashboardAlert', 'success', 'Password changed successfully');
+            
+            // Clear password fields
+            document.getElementById('currentPassword').value = '';
+            document.getElementById('newPassword').value = '';
+            document.getElementById('confirmNewPassword').value = '';
+        })
+        .catch(error => {
+            showAlert('dashboardAlert', 'danger', `Error: ${error.message}`);
+        });
+    }
+    
+    function loadConnectedAccounts() {
+        const token = localStorage.getItem('access_token');
+        
+        // Placeholder for connected accounts functionality
+        // In a real implementation, this would fetch the user's connected accounts
+        document.getElementById('connectedAccounts').innerHTML = `
+            <div class="list-group">
+                <div class="list-group-item">
+                    <div class="d-flex w-100 justify-content-between">
+                        <h5 class="mb-1">Local Account</h5>
+                        <small>Primary</small>
+                    </div>
+                    <p class="mb-1">Login with email and password</p>
+                </div>
+            </div>
+        `;
+    }
+    
+    function loadActivityLog() {
+        const token = localStorage.getItem('access_token');
+        
+        // Placeholder for activity log
+        // In a real implementation, this would fetch the user's activity log
+        document.getElementById('activityLog').innerHTML = `
+            <div class="list-group">
+                <div class="list-group-item">
+                    <div class="d-flex w-100 justify-content-between">
+                        <h5 class="mb-1">Login</h5>
+                        <small>${formatDate(new Date())}</small>
+                    </div>
+                    <p class="mb-1">Successful login to account</p>
+                </div>
+            </div>
+        `;
+    }
+    
+    function showAlert(elementId, type, message) {
+        const alertElement = document.getElementById(elementId);
+        alertElement.className = `alert alert-${type}`;
+        alertElement.textContent = message;
+        alertElement.style.display = 'block';
+        
+        // Auto hide after 5 seconds
+        setTimeout(() => {
+            alertElement.style.display = 'none';
+        }, 5000);
+    }
+    
+    function formatDate(dateString) {
+        if (!dateString) return 'Never';
+        
+        const date = new Date(dateString);
+        if (isNaN(date)) return 'Invalid date';
+        
+        return date.toLocaleString();
+    }
+</script>
+{% endblock %}
