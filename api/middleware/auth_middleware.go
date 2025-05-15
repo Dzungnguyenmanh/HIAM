@@ -5,12 +5,25 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/user-management/infrastructure/auth"
+	"github.com/user-management/domain/usecase"
 )
 
-// AuthMiddleware checks JWT token and verifies it
-func AuthMiddleware(jwtAuth *auth.JWTAuth) gin.HandlerFunc {
+// AuthMiddleware handles authentication middleware
+type AuthMiddleware struct {
+	authUsecase usecase.AuthUsecase
+}
+
+// NewAuthMiddleware creates a new auth middleware
+func NewAuthMiddleware(authUsecase usecase.AuthUsecase) *AuthMiddleware {
+	return &AuthMiddleware{
+		authUsecase: authUsecase,
+	}
+}
+
+// Authenticate checks if the request is authenticated
+func (m *AuthMiddleware) Authenticate() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// Get the Authorization header
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Authorization header is required"})
@@ -18,60 +31,150 @@ func AuthMiddleware(jwtAuth *auth.JWTAuth) gin.HandlerFunc {
 			return
 		}
 
-		// Extract token from Bearer token
+		// Check the Authorization header format
 		parts := strings.Split(authHeader, " ")
 		if len(parts) != 2 || parts[0] != "Bearer" {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid authorization format, should be 'Bearer [token]'"})
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Authorization header must be in the format 'Bearer {token}'"})
 			c.Abort()
 			return
 		}
 
+		// Get the token
 		token := parts[1]
-		claims, err := jwtAuth.ValidateToken(token)
+
+		// Verify the token
+		user, err := m.authUsecase.VerifyToken(c.Request.Context(), token)
 		if err != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid or expired token"})
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid token"})
 			c.Abort()
 			return
 		}
 
-		// Store user info in context
-		c.Set("userID", claims.UserID)
-		c.Set("email", claims.Email)
-		c.Set("roles", claims.Roles)
+		// Set user ID in the context
+		c.Set("user_id", user.ID)
+
+		// Set user roles in the context
+		var roleNames []string
+		for _, role := range user.Roles {
+			roleNames = append(roleNames, role.Name)
+		}
+		c.Set("roles", roleNames)
 
 		c.Next()
 	}
 }
 
-// RoleMiddleware checks if user has required role
-func RoleMiddleware(requiredRole string) gin.HandlerFunc {
+// HasRole checks if the user has a specific role
+func (m *AuthMiddleware) HasRole(role string) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// Get roles from the context
 		roles, exists := c.Get("roles")
 		if !exists {
-			c.JSON(http.StatusUnauthorized, gin.H{"error": "User not authenticated"})
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Not authenticated"})
 			c.Abort()
 			return
 		}
 
-		userRoles, ok := roles.([]string)
+		// Check if the user has the required role
+		roleNames, ok := roles.([]string)
 		if !ok {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid roles format"})
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid roles"})
 			c.Abort()
 			return
 		}
 
 		hasRole := false
-		for _, role := range userRoles {
-			if role == requiredRole {
+		for _, r := range roleNames {
+			if r == role {
 				hasRole = true
 				break
 			}
 		}
 
 		if !hasRole {
-			c.JSON(http.StatusForbidden, gin.H{"error": "Access denied: insufficient permissions"})
+			c.JSON(http.StatusForbidden, gin.H{"error": "Insufficient permissions"})
 			c.Abort()
 			return
+		}
+
+		c.Next()
+	}
+}
+
+// HasAnyRole checks if the user has any of the specified roles
+func (m *AuthMiddleware) HasAnyRole(roles ...string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// Get roles from the context
+		userRoles, exists := c.Get("roles")
+		if !exists {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Not authenticated"})
+			c.Abort()
+			return
+		}
+
+		// Check if the user has any of the required roles
+		roleNames, ok := userRoles.([]string)
+		if !ok {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid roles"})
+			c.Abort()
+			return
+		}
+
+		hasRole := false
+		for _, role := range roles {
+			for _, r := range roleNames {
+				if r == role {
+					hasRole = true
+					break
+				}
+			}
+			if hasRole {
+				break
+			}
+		}
+
+		if !hasRole {
+			c.JSON(http.StatusForbidden, gin.H{"error": "Insufficient permissions"})
+			c.Abort()
+			return
+		}
+
+		c.Next()
+	}
+}
+
+// HasAllRoles checks if the user has all of the specified roles
+func (m *AuthMiddleware) HasAllRoles(roles ...string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		// Get roles from the context
+		userRoles, exists := c.Get("roles")
+		if !exists {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Not authenticated"})
+			c.Abort()
+			return
+		}
+
+		// Check if the user has all of the required roles
+		roleNames, ok := userRoles.([]string)
+		if !ok {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Invalid roles"})
+			c.Abort()
+			return
+		}
+
+		for _, role := range roles {
+			hasRole := false
+			for _, r := range roleNames {
+				if r == role {
+					hasRole = true
+					break
+				}
+			}
+			if !hasRole {
+				c.JSON(http.StatusForbidden, gin.H{"error": "Insufficient permissions"})
+				c.Abort()
+				return
+			}
 		}
 
 		c.Next()

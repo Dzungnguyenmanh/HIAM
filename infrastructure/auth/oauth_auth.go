@@ -1,258 +1,331 @@
 package auth
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io/ioutil"
-	"net/http"
-	"os"
-	"time"
+        "context"
+        "encoding/json"
+        "errors"
+        "fmt"
+        "io"
+        "net/http"
+        "net/url"
+        "strings"
+        "time"
 
-	"github.com/user-management/domain/entity"
+        "github.com/user-management/domain/entity"
 )
 
-// OAuthProvider represents an OAuth provider configuration
-type OAuthProvider struct {
-	Name          string
-	ClientID      string
-	ClientSecret  string
-	AuthURL       string
-	TokenURL      string
-	ProfileURL    string
-	RedirectURL   string
-	Scopes        []string
+// OAuthProviderConfig holds configuration for an OAuth provider
+type OAuthProviderConfig struct {
+        Name            string            // Provider name (e.g., "google", "github", "facebook")
+        ClientID        string            // OAuth client ID
+        ClientSecret    string            // OAuth client secret
+        AuthorizeURL    string            // Authorization endpoint URL
+        TokenURL        string            // Token endpoint URL
+        UserInfoURL     string            // UserInfo endpoint URL
+        Scopes          []string          // OAuth scopes to request
+        RedirectURL     string            // Redirect URL after authentication
+        UserIDKey       string            // JSON key for user ID in UserInfo response
+        EmailKey        string            // JSON key for email in UserInfo response
+        UsernameKey     string            // JSON key for username in UserInfo response
+        FirstNameKey    string            // JSON key for first name in UserInfo response
+        LastNameKey     string            // JSON key for last name in UserInfo response
+        FullNameKey     string            // JSON key for full name in UserInfo response
+        AttributeMapping map[string]string // Custom attribute mapping
 }
 
-// OAuthAuth handles OAuth authentication
+// OAuthConfig holds OAuth configuration
+type OAuthConfig struct {
+        Providers map[string]OAuthProviderConfig // Map of provider configurations
+        StateSecret string                        // Secret for state parameter encryption
+        StateExpiration time.Duration             // Expiration time for state parameter
+}
+
+// DefaultOAuthConfig returns a default OAuth configuration
+func DefaultOAuthConfig() OAuthConfig {
+        return OAuthConfig{
+                Providers: map[string]OAuthProviderConfig{
+                        "google": {
+                                Name:         "google",
+                                AuthorizeURL: "https://accounts.google.com/o/oauth2/auth",
+                                TokenURL:     "https://oauth2.googleapis.com/token",
+                                UserInfoURL:  "https://www.googleapis.com/oauth2/v3/userinfo",
+                                Scopes:       []string{"openid", "profile", "email"},
+                                UserIDKey:    "sub",
+                                EmailKey:     "email",
+                                UsernameKey:  "email",
+                                FullNameKey:  "name",
+                                FirstNameKey: "given_name",
+                                LastNameKey:  "family_name",
+                        },
+                        "github": {
+                                Name:         "github",
+                                AuthorizeURL: "https://github.com/login/oauth/authorize",
+                                TokenURL:     "https://github.com/login/oauth/access_token",
+                                UserInfoURL:  "https://api.github.com/user",
+                                Scopes:       []string{"read:user", "user:email"},
+                                UserIDKey:    "id",
+                                EmailKey:     "email",
+                                UsernameKey:  "login",
+                                FullNameKey:  "name",
+                        },
+                },
+                StateSecret:     "change-me-in-production",
+                StateExpiration: 10 * time.Minute,
+        }
+}
+
+// OAuthAuth implements OAuth authentication
 type OAuthAuth struct {
-	providers map[string]*OAuthProvider
+        config OAuthConfig
+        httpClient *http.Client
 }
 
-// OAuthUserInfo contains user information returned from OAuth providers
-type OAuthUserInfo struct {
-	ID        string
-	Email     string
-	Name      string
-	FirstName string
-	LastName  string
-	Picture   string
-	Provider  string
+// NewOAuthAuth creates a new OAuth authenticator
+func NewOAuthAuth(config OAuthConfig) *OAuthAuth {
+        return &OAuthAuth{
+                config: config,
+                httpClient: &http.Client{
+                        Timeout: 10 * time.Second,
+                },
+        }
 }
 
-// NewOAuthAuth creates a new OAuthAuth instance
-func NewOAuthAuth(redirectBaseURL string) *OAuthAuth {
-	providers := make(map[string]*OAuthProvider)
-	
-	// Configure Google OAuth
-	googleClientID := os.Getenv("GOOGLE_CLIENT_ID")
-	googleClientSecret := os.Getenv("GOOGLE_CLIENT_SECRET")
-	if googleClientID != "" && googleClientSecret != "" {
-		providers["google"] = &OAuthProvider{
-			Name:          "google",
-			ClientID:      googleClientID,
-			ClientSecret:  googleClientSecret,
-			AuthURL:       "https://accounts.google.com/o/oauth2/auth",
-			TokenURL:      "https://oauth2.googleapis.com/token",
-			ProfileURL:    "https://www.googleapis.com/oauth2/v3/userinfo",
-			RedirectURL:   fmt.Sprintf("%s/api/auth/oauth/google/callback", redirectBaseURL),
-			Scopes:        []string{"profile", "email"},
-		}
-	}
-	
-	// Configure Facebook OAuth
-	facebookClientID := os.Getenv("FACEBOOK_CLIENT_ID")
-	facebookClientSecret := os.Getenv("FACEBOOK_CLIENT_SECRET")
-	if facebookClientID != "" && facebookClientSecret != "" {
-		providers["facebook"] = &OAuthProvider{
-			Name:          "facebook",
-			ClientID:      facebookClientID,
-			ClientSecret:  facebookClientSecret,
-			AuthURL:       "https://www.facebook.com/v12.0/dialog/oauth",
-			TokenURL:      "https://graph.facebook.com/v12.0/oauth/access_token",
-			ProfileURL:    "https://graph.facebook.com/v12.0/me?fields=id,name,email,first_name,last_name,picture",
-			RedirectURL:   fmt.Sprintf("%s/api/auth/oauth/facebook/callback", redirectBaseURL),
-			Scopes:        []string{"email", "public_profile"},
-		}
-	}
-	
-	return &OAuthAuth{
-		providers: providers,
-	}
-}
-
-// GetAuthorizationURL generates the OAuth authorization URL
-func (o *OAuthAuth) GetAuthorizationURL(provider string, state string) (string, error) {
-	p, exists := o.providers[provider]
-	if !exists {
-		return "", fmt.Errorf("unsupported provider: %s", provider)
-	}
-	
-	authURL := fmt.Sprintf("%s?client_id=%s&redirect_uri=%s&response_type=code&state=%s&scope=%s",
-		p.AuthURL, p.ClientID, p.RedirectURL, state, joinScopes(p.Scopes))
-	
-	return authURL, nil
+// GenerateAuthURL generates an OAuth authorization URL
+func (a *OAuthAuth) GenerateAuthURL(providerName, state string) (string, error) {
+        provider, ok := a.config.Providers[providerName]
+        if !ok {
+                return "", fmt.Errorf("unknown OAuth provider: %s", providerName)
+        }
+        
+        // Build the authorization URL
+        authURL, err := url.Parse(provider.AuthorizeURL)
+        if err != nil {
+                return "", fmt.Errorf("invalid authorize URL: %w", err)
+        }
+        
+        q := authURL.Query()
+        q.Set("response_type", "code")
+        q.Set("client_id", provider.ClientID)
+        q.Set("redirect_uri", provider.RedirectURL)
+        q.Set("scope", strings.Join(provider.Scopes, " "))
+        q.Set("state", state)
+        
+        // For OpenID Connect
+        if contains(provider.Scopes, "openid") {
+                q.Set("nonce", fmt.Sprintf("n-%d", time.Now().UnixNano()))
+        }
+        
+        authURL.RawQuery = q.Encode()
+        
+        return authURL.String(), nil
 }
 
 // ExchangeCodeForToken exchanges an authorization code for an access token
-func (o *OAuthAuth) ExchangeCodeForToken(provider string, code string) (string, error) {
-	p, exists := o.providers[provider]
-	if !exists {
-		return "", fmt.Errorf("unsupported provider: %s", provider)
-	}
-	
-	// Create token request
-	tokenURL := fmt.Sprintf("%s?client_id=%s&client_secret=%s&code=%s&redirect_uri=%s&grant_type=authorization_code",
-		p.TokenURL, p.ClientID, p.ClientSecret, code, p.RedirectURL)
-	
-	resp, err := http.Post(tokenURL, "application/x-www-form-urlencoded", nil)
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	
-	body, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
-	
-	var tokenResponse struct {
-		AccessToken string `json:"access_token"`
-		ExpiresIn   int    `json:"expires_in"`
-		TokenType   string `json:"token_type"`
-	}
-	
-	if err := json.Unmarshal(body, &tokenResponse); err != nil {
-		return "", err
-	}
-	
-	if tokenResponse.AccessToken == "" {
-		return "", errors.New("failed to get access token")
-	}
-	
-	return tokenResponse.AccessToken, nil
+func (a *OAuthAuth) ExchangeCodeForToken(ctx context.Context, providerName, code string) (string, error) {
+        provider, ok := a.config.Providers[providerName]
+        if !ok {
+                return "", fmt.Errorf("unknown OAuth provider: %s", providerName)
+        }
+        
+        // Build the token request
+        data := url.Values{}
+        data.Set("grant_type", "authorization_code")
+        data.Set("code", code)
+        data.Set("client_id", provider.ClientID)
+        data.Set("client_secret", provider.ClientSecret)
+        data.Set("redirect_uri", provider.RedirectURL)
+        
+        // Make the token request
+        req, err := http.NewRequestWithContext(ctx, "POST", provider.TokenURL, strings.NewReader(data.Encode()))
+        if err != nil {
+                return "", fmt.Errorf("failed to create token request: %w", err)
+        }
+        
+        req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+        req.Header.Set("Accept", "application/json")
+        
+        resp, err := a.httpClient.Do(req)
+        if err != nil {
+                return "", fmt.Errorf("token request failed: %w", err)
+        }
+        defer resp.Body.Close()
+        
+        if resp.StatusCode != http.StatusOK {
+                return "", fmt.Errorf("token request returned status: %s", resp.Status)
+        }
+        
+        body, err := io.ReadAll(resp.Body)
+        if err != nil {
+                return "", fmt.Errorf("failed to read token response: %w", err)
+        }
+        
+        // Parse the token response
+        var tokenResponse struct {
+                AccessToken string `json:"access_token"`
+                TokenType   string `json:"token_type"`
+                ExpiresIn   int    `json:"expires_in"`
+                IDToken     string `json:"id_token"`
+                Error       string `json:"error"`
+        }
+        
+        if err := json.Unmarshal(body, &tokenResponse); err != nil {
+                // Some providers (like GitHub) might return URL-encoded response
+                values, parseErr := url.ParseQuery(string(body))
+                if parseErr != nil {
+                        return "", fmt.Errorf("failed to parse token response: %w", err)
+                }
+                tokenResponse.AccessToken = values.Get("access_token")
+                tokenResponse.TokenType = values.Get("token_type")
+                if expires := values.Get("expires_in"); expires != "" {
+                        tokenResponse.ExpiresIn = parseInt(expires, 0)
+                }
+                tokenResponse.Error = values.Get("error")
+        }
+        
+        if tokenResponse.Error != "" {
+                return "", fmt.Errorf("token error: %s", tokenResponse.Error)
+        }
+        
+        if tokenResponse.AccessToken == "" {
+                return "", errors.New("no access token in response")
+        }
+        
+        return tokenResponse.AccessToken, nil
 }
 
-// GetUserInfo fetches the user's profile information from the OAuth provider
-func (o *OAuthAuth) GetUserInfo(provider string, accessToken string) (*OAuthUserInfo, error) {
-	p, exists := o.providers[provider]
-	if !exists {
-		return nil, fmt.Errorf("unsupported provider: %s", provider)
-	}
-	
-	// Create profile request
-	req, err := http.NewRequest("GET", p.ProfileURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	
-	req.Header.Add("Authorization", "Bearer "+accessToken)
-	
-	client := &http.Client{}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	
-	body, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	
-	var userInfo OAuthUserInfo
-	userInfo.Provider = provider
-	
-	if provider == "google" {
-		var googleUser struct {
-			Sub       string `json:"sub"`
-			Email     string `json:"email"`
-			Name      string `json:"name"`
-			GivenName string `json:"given_name"`
-			FamilyName string `json:"family_name"`
-			Picture   string `json:"picture"`
-		}
-		
-		if err := json.Unmarshal(body, &googleUser); err != nil {
-			return nil, err
-		}
-		
-		userInfo.ID = googleUser.Sub
-		userInfo.Email = googleUser.Email
-		userInfo.Name = googleUser.Name
-		userInfo.FirstName = googleUser.GivenName
-		userInfo.LastName = googleUser.FamilyName
-		userInfo.Picture = googleUser.Picture
-	} else if provider == "facebook" {
-		var facebookUser struct {
-			ID        string `json:"id"`
-			Email     string `json:"email"`
-			Name      string `json:"name"`
-			FirstName string `json:"first_name"`
-			LastName  string `json:"last_name"`
-			Picture   struct {
-				Data struct {
-					URL string `json:"url"`
-				} `json:"data"`
-			} `json:"picture"`
-		}
-		
-		if err := json.Unmarshal(body, &facebookUser); err != nil {
-			return nil, err
-		}
-		
-		userInfo.ID = facebookUser.ID
-		userInfo.Email = facebookUser.Email
-		userInfo.Name = facebookUser.Name
-		userInfo.FirstName = facebookUser.FirstName
-		userInfo.LastName = facebookUser.LastName
-		userInfo.Picture = facebookUser.Picture.Data.URL
-	}
-	
-	if userInfo.Email == "" {
-		return nil, errors.New("could not get email from OAuth provider")
-	}
-	
-	return &userInfo, nil
+// GetUserInfo gets user information using an access token
+func (a *OAuthAuth) GetUserInfo(ctx context.Context, providerName, accessToken string) (*entity.User, error) {
+        provider, ok := a.config.Providers[providerName]
+        if !ok {
+                return nil, fmt.Errorf("unknown OAuth provider: %s", providerName)
+        }
+        
+        // Make the user info request
+        req, err := http.NewRequestWithContext(ctx, "GET", provider.UserInfoURL, nil)
+        if err != nil {
+                return nil, fmt.Errorf("failed to create user info request: %w", err)
+        }
+        
+        req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", accessToken))
+        req.Header.Set("Accept", "application/json")
+        
+        resp, err := a.httpClient.Do(req)
+        if err != nil {
+                return nil, fmt.Errorf("user info request failed: %w", err)
+        }
+        defer resp.Body.Close()
+        
+        if resp.StatusCode != http.StatusOK {
+                return nil, fmt.Errorf("user info request returned status: %s", resp.Status)
+        }
+        
+        body, err := io.ReadAll(resp.Body)
+        if err != nil {
+                return nil, fmt.Errorf("failed to read user info response: %w", err)
+        }
+        
+        // Parse the user info as a generic JSON map
+        var userInfo map[string]interface{}
+        if err := json.Unmarshal(body, &userInfo); err != nil {
+                return nil, fmt.Errorf("failed to parse user info: %w", err)
+        }
+        
+        // Extract user information based on the provider configuration
+        userID := extractString(userInfo, provider.UserIDKey)
+        if userID == "" {
+                return nil, errors.New("user ID not found in response")
+        }
+        
+        email := extractString(userInfo, provider.EmailKey)
+        
+        // For GitHub, email might not be in the profile (if private)
+        // In a real implementation, you'd make another request to get emails
+        if email == "" && providerName == "github" {
+                // This is a placeholder for the actual implementation
+                // email, err = fetchGitHubEmail(ctx, accessToken)
+                // if err != nil {
+                //     return nil, fmt.Errorf("failed to fetch GitHub email: %w", err)
+                // }
+        }
+        
+        if email == "" {
+                return nil, errors.New("email not found in response")
+        }
+        
+        username := extractString(userInfo, provider.UsernameKey)
+        if username == "" {
+                username = email
+        }
+        
+        firstName := extractString(userInfo, provider.FirstNameKey)
+        lastName := extractString(userInfo, provider.LastNameKey)
+        fullName := extractString(userInfo, provider.FullNameKey)
+        
+        // If we have a full name but not first/last, try to split it
+        if fullName != "" && (firstName == "" || lastName == "") {
+                nameParts := strings.Split(fullName, " ")
+                if len(nameParts) > 0 && firstName == "" {
+                        firstName = nameParts[0]
+                }
+                if len(nameParts) > 1 && lastName == "" {
+                        lastName = strings.Join(nameParts[1:], " ")
+                }
+        }
+        
+        // Create user entity
+        externalID := userID
+        user := &entity.User{
+                Username:   username,
+                Email:      email,
+                FirstName:  firstName,
+                LastName:   lastName,
+                FullName:   fullName,
+                Provider:   providerName,
+                ExternalID: &externalID,
+                IsActive:   true,
+        }
+        
+        return user, nil
 }
 
-// HandleOAuthLogin processes OAuth login and creates or updates user in database
-func (o *OAuthAuth) HandleOAuthLogin(provider string, code string, jwtAuth *JWTAuth, findUser func(email string) (*entity.User, error), createOrUpdateUser func(userInfo *OAuthUserInfo) (*entity.User, error)) (map[string]string, error) {
-	// Exchange code for token
-	accessToken, err := o.ExchangeCodeForToken(provider, code)
-	if err != nil {
-		return nil, err
-	}
-	
-	// Get user info from provider
-	userInfo, err := o.GetUserInfo(provider, accessToken)
-	if err != nil {
-		return nil, err
-	}
-	
-	// Find existing user or create a new one
-	user, err := createOrUpdateUser(userInfo)
-	if err != nil {
-		return nil, err
-	}
-	
-	// Generate JWT tokens
-	tokens, err := jwtAuth.GenerateTokens(user)
-	if err != nil {
-		return nil, err
-	}
-	
-	return tokens, nil
+// extractString safely extracts a string value from a map
+func extractString(data map[string]interface{}, key string) string {
+        if key == "" {
+                return ""
+        }
+        
+        value, ok := data[key]
+        if !ok {
+                return ""
+        }
+        
+        str, ok := value.(string)
+        if !ok {
+                // Try to convert numbers to strings
+                switch v := value.(type) {
+                case float64:
+                        return fmt.Sprintf("%.0f", v)
+                case int:
+                        return fmt.Sprintf("%d", v)
+                default:
+                        return ""
+                }
+        }
+        
+        return str
 }
 
-// Helper function to join scopes
-func joinScopes(scopes []string) string {
-	result := ""
-	for i, scope := range scopes {
-		if i > 0 {
-			result += " "
-		}
-		result += scope
-	}
-	return result
+// parseInt parses a string to an int with a default value
+func parseInt(s string, defaultValue int) int {
+        if s == "" {
+                return defaultValue
+        }
+        
+        var result int
+        i, err := fmt.Sscanf(s, "%d", &result)
+        if err != nil || i != 1 {
+                return defaultValue
+        }
+        
+        return result
 }

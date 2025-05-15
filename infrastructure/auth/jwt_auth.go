@@ -3,142 +3,203 @@ package auth
 import (
 	"errors"
 	"fmt"
-	"os"
-	"strconv"
 	"time"
 
-	"github.com/dgrijalva/jwt-go"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/user-management/domain/entity"
 )
 
-// JWTAuth handles JWT token generation and validation
-type JWTAuth struct {
-	accessSecret  string
-	refreshSecret string
-	accessExpires int
-	refreshExpires int
+// JWTConfig holds JWT configuration
+type JWTConfig struct {
+	SecretKey              string
+	AccessTokenExpiration  time.Duration
+	RefreshTokenExpiration time.Duration
+	Issuer                 string
+	Audience               string
 }
 
-// NewJWTAuth creates a new JWTAuth instance
-func NewJWTAuth() *JWTAuth {
-	accessSecret := os.Getenv("JWT_SECRET_KEY")
-	// Fallback to SECRET_KEY if JWT_SECRET_KEY is not set
-	if accessSecret == "" {
-		accessSecret = os.Getenv("SECRET_KEY")
+// DefaultJWTConfig returns a default JWT configuration
+func DefaultJWTConfig() JWTConfig {
+	return JWTConfig{
+		SecretKey:              "your-super-secret-key-change-in-production",
+		AccessTokenExpiration:  15 * time.Minute,
+		RefreshTokenExpiration: 24 * time.Hour * 7,
+		Issuer:                 "user-management-system",
+		Audience:               "user-management-api",
 	}
-	
-	// Refreshes can use the same secret or a different one
-	refreshSecret := accessSecret
-	
-	// Get token expiration times from env (in seconds)
-	accessExpires, _ := strconv.Atoi(os.Getenv("JWT_ACCESS_EXPIRES"))
-	if accessExpires == 0 {
-		accessExpires = 3600 // 1 hour default
-	}
-	
-	refreshExpires, _ := strconv.Atoi(os.Getenv("JWT_REFRESH_EXPIRES"))
-	if refreshExpires == 0 {
-		refreshExpires = 2592000 // 30 days default
-	}
-	
+}
+
+// JWTAuth implements JWT authentication
+type JWTAuth struct {
+	config JWTConfig
+}
+
+// NewJWTAuth creates a new JWT authenticator
+func NewJWTAuth(config JWTConfig) *JWTAuth {
 	return &JWTAuth{
-		accessSecret:  accessSecret,
-		refreshSecret: refreshSecret,
-		accessExpires: accessExpires,
-		refreshExpires: refreshExpires,
+		config: config,
 	}
 }
 
 // GenerateTokens generates access and refresh tokens for a user
-func (j *JWTAuth) GenerateTokens(user *entity.User) (map[string]string, error) {
-	// Create role names slice for claims
-	roleNames := make([]string, len(user.Roles))
-	for i, role := range user.Roles {
-		roleNames[i] = role.Name
+func (a *JWTAuth) GenerateTokens(user *entity.User) (map[string]string, error) {
+	// Create custom claims for user
+	roleNames := make([]string, 0, len(user.Roles))
+	for _, role := range user.Roles {
+		roleNames = append(roleNames, role.Name)
 	}
 	
-	// Generate access token
-	claims := entity.CustomClaims{
-		UserID: user.ID,
-		Email:  user.Email,
-		Roles:  roleNames,
-		StandardClaims: jwt.StandardClaims{
-			ExpiresAt: time.Now().Add(time.Duration(j.accessExpires) * time.Second).Unix(),
-			IssuedAt:  time.Now().Unix(),
-		},
+	// Create custom claims for the access token
+	accessClaims := jwt.MapClaims{
+		"iss":       a.config.Issuer,
+		"aud":       a.config.Audience,
+		"sub":       fmt.Sprintf("%d", user.ID),
+		"user_id":   user.ID,
+		"email":     user.Email,
+		"roles":     roleNames,
+		"exp":       time.Now().Add(a.config.AccessTokenExpiration).Unix(),
+		"iat":       time.Now().Unix(),
+		"token_type": "access",
 	}
 	
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	accessToken, err := token.SignedString([]byte(j.accessSecret))
+	// Create the access token
+	accessToken := jwt.NewWithClaims(jwt.SigningMethodHS256, accessClaims)
+	accessTokenString, err := accessToken.SignedString([]byte(a.config.SecretKey))
 	if err != nil {
 		return nil, err
 	}
 	
-	// Generate refresh token
-	refreshClaims := jwt.StandardClaims{
-		ExpiresAt: time.Now().Add(time.Duration(j.refreshExpires) * time.Second).Unix(),
-		IssuedAt:  time.Now().Unix(),
-		Subject:   fmt.Sprintf("%d", user.ID),
+	// Create custom claims for the refresh token
+	refreshClaims := jwt.MapClaims{
+		"iss":        a.config.Issuer,
+		"aud":        a.config.Audience,
+		"sub":        fmt.Sprintf("%d", user.ID),
+		"user_id":    user.ID,
+		"exp":        time.Now().Add(a.config.RefreshTokenExpiration).Unix(),
+		"iat":        time.Now().Unix(),
+		"token_type": "refresh",
 	}
 	
+	// Create the refresh token
 	refreshToken := jwt.NewWithClaims(jwt.SigningMethodHS256, refreshClaims)
-	refreshTokenString, err := refreshToken.SignedString([]byte(j.refreshSecret))
+	refreshTokenString, err := refreshToken.SignedString([]byte(a.config.SecretKey))
 	if err != nil {
 		return nil, err
 	}
 	
 	// Return both tokens
 	return map[string]string{
-		"access_token":  accessToken,
+		"access_token":  accessTokenString,
 		"refresh_token": refreshTokenString,
 		"token_type":    "Bearer",
-		"expires_in":    strconv.Itoa(j.accessExpires),
+		"expires_in":    fmt.Sprintf("%d", int(a.config.AccessTokenExpiration.Seconds())),
 	}, nil
 }
 
-// ValidateToken validates a JWT token
-func (j *JWTAuth) ValidateToken(tokenString string) (*entity.CustomClaims, error) {
-	token, err := jwt.ParseWithClaims(tokenString, &entity.CustomClaims{}, func(token *jwt.Token) (interface{}, error) {
+// ValidateToken validates a JWT token and returns the claims
+func (a *JWTAuth) ValidateToken(tokenString string) (*entity.CustomClaims, error) {
+	// Parse the token
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
 		// Validate the signing method
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
-		return []byte(j.accessSecret), nil
+		
+		return []byte(a.config.SecretKey), nil
 	})
 	
 	if err != nil {
 		return nil, err
 	}
 	
-	if claims, ok := token.Claims.(*entity.CustomClaims); ok && token.Valid {
-		return claims, nil
+	// Validate the token
+	if !token.Valid {
+		return nil, errors.New("invalid token")
 	}
 	
-	return nil, errors.New("invalid token")
+	// Extract claims
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return nil, errors.New("invalid token claims")
+	}
+	
+	// Check token type
+	tokenType, ok := claims["token_type"].(string)
+	if !ok || tokenType != "access" {
+		return nil, errors.New("invalid token type")
+	}
+	
+	// Extract user ID
+	userID, ok := claims["user_id"].(float64)
+	if !ok {
+		return nil, errors.New("invalid user ID")
+	}
+	
+	// Extract email
+	email, ok := claims["email"].(string)
+	if !ok {
+		return nil, errors.New("invalid email")
+	}
+	
+	// Extract roles
+	var roles []string
+	if rolesInterface, ok := claims["roles"].([]interface{}); ok {
+		roles = make([]string, len(rolesInterface))
+		for i, role := range rolesInterface {
+			if roleStr, ok := role.(string); ok {
+				roles[i] = roleStr
+			}
+		}
+	}
+	
+	// Create custom claims
+	customClaims := &entity.CustomClaims{
+		UserID: uint(userID),
+		Email:  email,
+		Roles:  roles,
+	}
+	
+	return customClaims, nil
 }
 
 // ValidateRefreshToken validates a refresh token
-func (j *JWTAuth) ValidateRefreshToken(tokenString string) (uint, error) {
-	token, err := jwt.ParseWithClaims(tokenString, &jwt.StandardClaims{}, func(token *jwt.Token) (interface{}, error) {
+func (a *JWTAuth) ValidateRefreshToken(tokenString string) (uint, error) {
+	// Parse the token
+	token, err := jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
 		// Validate the signing method
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 		}
-		return []byte(j.refreshSecret), nil
+		
+		return []byte(a.config.SecretKey), nil
 	})
 	
 	if err != nil {
 		return 0, err
 	}
 	
-	if claims, ok := token.Claims.(*jwt.StandardClaims); ok && token.Valid {
-		// Extract user ID from subject
-		userID, err := strconv.ParseUint(claims.Subject, 10, 32)
-		if err != nil {
-			return 0, err
-		}
-		return uint(userID), nil
+	// Validate the token
+	if !token.Valid {
+		return 0, errors.New("invalid token")
 	}
 	
-	return 0, errors.New("invalid refresh token")
+	// Extract claims
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return 0, errors.New("invalid token claims")
+	}
+	
+	// Check token type
+	tokenType, ok := claims["token_type"].(string)
+	if !ok || tokenType != "refresh" {
+		return 0, errors.New("invalid token type")
+	}
+	
+	// Extract user ID
+	userID, ok := claims["user_id"].(float64)
+	if !ok {
+		return 0, errors.New("invalid user ID")
+	}
+	
+	return uint(userID), nil
 }

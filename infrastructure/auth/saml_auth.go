@@ -1,159 +1,226 @@
 package auth
 
 import (
-	"encoding/json"
+	"context"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/base64"
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"io/ioutil"
-	"net/http"
-	"net/url"
-	"os"
 	"time"
 
 	"github.com/user-management/domain/entity"
 )
 
-// SAMLConfig represents SAML configuration
+// SAMLConfig holds SAML configuration
 type SAMLConfig struct {
-	EntityID    string
-	ACSURL      string
-	IdPMetadataURL string
-	IdPEntityID string
-	IdPSSOURL   string
-	IdPCert     string
+	EntityID                    string
+	AssertionConsumerServiceURL string
+	IDPMetadataURL              string
+	IDPEntityID                 string
+	IDPSSOServiceURL            string
+	IDPSSOServiceBinding        string
+	IDPCertificate              string
+	SPCertificate               *tls.Certificate
+	SPPrivateKey                *rsa.PrivateKey
+	AttributeMapping            map[string]string
+	MaxAuthenticationAge        time.Duration
+	SignAuthnRequests           bool
+	ForceAuthn                  bool
+	AllowIDPInitiated           bool
 }
 
-// SAMLAuth handles SAML authentication
+// SAMLAuth implements SAML authentication
 type SAMLAuth struct {
-	config *SAMLConfig
+	config SAMLConfig
 }
 
-// SAMLUserInfo contains user information returned from SAML
-type SAMLUserInfo struct {
-	NameID    string
-	Email     string
-	FirstName string
-	LastName  string
-	FullName  string
-	Roles     []string
-}
-
-// NewSAMLAuth creates a new SAMLAuth instance
-func NewSAMLAuth() *SAMLAuth {
-	entityID := os.Getenv("SAML_ENTITY_ID")
-	if entityID == "" {
-		entityID = "user-management"
-	}
-	
-	acsURL := os.Getenv("SAML_ACS_URL")
-	if acsURL == "" {
-		acsURL = "https://example.com/auth/saml/callback"
-	}
-	
-	idpMetadataURL := os.Getenv("SAML_IDP_METADATA_URL")
-	
-	config := &SAMLConfig{
-		EntityID:    entityID,
-		ACSURL:      acsURL,
-		IdPMetadataURL: idpMetadataURL,
-	}
-	
-	// Attempt to load IdP metadata
-	if idpMetadataURL != "" {
-		fetchMetadata(config)
-	}
-	
+// NewSAMLAuth creates a new SAML authenticator
+func NewSAMLAuth(config SAMLConfig) *SAMLAuth {
 	return &SAMLAuth{
 		config: config,
 	}
 }
 
-// GetLoginURL generates the SAML login URL
-func (s *SAMLAuth) GetLoginURL() (string, error) {
-	if s.config.IdPSSOURL == "" {
-		return "", errors.New("SAML IdP SSO URL not configured")
-	}
+// GenerateSAMLRequest generates a SAML authentication request
+func (a *SAMLAuth) GenerateSAMLRequest(relayState string) (string, string, error) {
+	// In a real implementation, this would generate a SAML AuthnRequest
+	// and encode it for redirection to the IdP.
 	
-	return s.config.IdPSSOURL, nil
+	// This is a simplified implementation; a real one would use a library like crewjam/saml
+	
+	// Generate a request ID
+	requestID := fmt.Sprintf("id-%d", time.Now().UnixNano())
+	
+	// Create the AuthnRequest XML
+	now := time.Now().UTC().Format(time.RFC3339)
+	authnRequest := fmt.Sprintf(`
+	<samlp:AuthnRequest
+		xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"
+		xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"
+		ID="%s"
+		Version="2.0"
+		IssueInstant="%s"
+		Destination="%s"
+		ForceAuthn="%t"
+		AssertionConsumerServiceURL="%s">
+		<saml:Issuer>%s</saml:Issuer>
+	</samlp:AuthnRequest>`,
+		requestID,
+		now,
+		a.config.IDPSSOServiceURL,
+		a.config.ForceAuthn,
+		a.config.AssertionConsumerServiceURL,
+		a.config.EntityID,
+	)
+	
+	// Encode the request for transmission
+	// In a real implementation, this would be deflated, base64-encoded, and URL-encoded
+	encodedRequest := base64.StdEncoding.EncodeToString([]byte(authnRequest))
+	
+	return encodedRequest, requestID, nil
 }
 
-// ProcessSAMLResponse processes SAML response and extracts user information
-func (s *SAMLAuth) ProcessSAMLResponse(samlResponse string) (*SAMLUserInfo, error) {
-	// Note: In a real implementation, we would:
-	// 1. Decode the base64 SAML response
-	// 2. Decrypt if necessary
-	// 3. Validate signatures
-	// 4. Extract assertions and attributes
-	
-	// Since this is a mock implementation for now, we'll just simulate
-	// For real implementation, use a library like github.com/crewjam/saml
-	
-	// Simulate extraction of user info from SAML response
-	userInfo := &SAMLUserInfo{
-		NameID:    "simulated-name-id",
-		Email:     "saml-user@example.com",
-		FirstName: "SAML",
-		LastName:  "User",
-		FullName:  "SAML Test User",
-		Roles:     []string{"user"},
+// ParseSAMLResponse parses a SAML response and extracts user information
+func (a *SAMLAuth) ParseSAMLResponse(ctx context.Context, samlResponse string) (*entity.User, error) {
+	// Decode the SAML response
+	decodedResponse, err := base64.StdEncoding.DecodeString(samlResponse)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode SAML response: %w", err)
 	}
 	
-	return userInfo, nil
+	// Parse the XML
+	var response struct {
+		XMLName      xml.Name `xml:"Response"`
+		Assertion    struct {
+			Subject struct {
+				NameID string `xml:"NameID"`
+			} `xml:"Subject"`
+			AttributeStatement struct {
+				Attributes []struct {
+					Name   string   `xml:"Name,attr"`
+					Values []string `xml:"AttributeValue"`
+				} `xml:"Attribute"`
+			} `xml:"AttributeStatement"`
+		} `xml:"Assertion"`
+	}
+	
+	if err := xml.Unmarshal(decodedResponse, &response); err != nil {
+		return nil, fmt.Errorf("failed to parse SAML response: %w", err)
+	}
+	
+	// In a real implementation, additional validation would be performed:
+	// - Verify the signature using the IdP certificate
+	// - Verify the issuer
+	// - Verify the audience
+	// - Verify that the response is not expired
+	// - Verify that the response is not a replay
+	
+	// Extract user information from attributes
+	var email, firstName, lastName, username string
+	attributes := make(map[string][]string)
+	
+	for _, attr := range response.Assertion.AttributeStatement.Attributes {
+		attributes[attr.Name] = attr.Values
+		
+		// Map attributes based on configuration
+		if a.config.AttributeMapping["email"] == attr.Name && len(attr.Values) > 0 {
+			email = attr.Values[0]
+		}
+		if a.config.AttributeMapping["firstName"] == attr.Name && len(attr.Values) > 0 {
+			firstName = attr.Values[0]
+		}
+		if a.config.AttributeMapping["lastName"] == attr.Name && len(attr.Values) > 0 {
+			lastName = attr.Values[0]
+		}
+		if a.config.AttributeMapping["username"] == attr.Name && len(attr.Values) > 0 {
+			username = attr.Values[0]
+		}
+	}
+	
+	// Use NameID as a fallback for username or email
+	if username == "" {
+		username = response.Assertion.Subject.NameID
+	}
+	if email == "" && isValidEmail(response.Assertion.Subject.NameID) {
+		email = response.Assertion.Subject.NameID
+	}
+	
+	// Validate required attributes
+	if email == "" {
+		return nil, errors.New("email attribute not found in SAML response")
+	}
+	
+	if username == "" {
+		username = email
+	}
+	
+	// Create user entity
+	user := &entity.User{
+		Username:   username,
+		Email:      email,
+		FirstName:  firstName,
+		LastName:   lastName,
+		Provider:   "saml",
+		ExternalID: &response.Assertion.Subject.NameID,
+		IsActive:   true,
+	}
+	
+	if firstName != "" || lastName != "" {
+		user.FullName = fmt.Sprintf("%s %s", firstName, lastName)
+	}
+	
+	return user, nil
 }
 
-// HandleSAMLLogin processes SAML login and creates or updates user in database
-func (s *SAMLAuth) HandleSAMLLogin(samlResponse string, jwtAuth *JWTAuth, findUser func(email string) (*entity.User, error), createOrUpdateUser func(userInfo *SAMLUserInfo) (*entity.User, error)) (map[string]string, error) {
-	// Process SAML response
-	userInfo, err := s.ProcessSAMLResponse(samlResponse)
-	if err != nil {
-		return nil, err
-	}
+// GetMetadata returns the SP metadata
+func (a *SAMLAuth) GetMetadata() (string, error) {
+	// In a real implementation, this would generate SAML metadata for the SP
+	// This would include:
+	// - Entity ID
+	// - Assertion Consumer Service URL
+	// - SP certificate
+	// - Other service endpoints
 	
-	// Find existing user or create a new one
-	user, err := createOrUpdateUser(userInfo)
-	if err != nil {
-		return nil, err
-	}
+	// This is a simplified implementation
+	metadata := fmt.Sprintf(`
+	<md:EntityDescriptor
+		xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"
+		entityID="%s">
+		<md:SPSSODescriptor
+			AuthnRequestsSigned="%t"
+			WantAssertionsSigned="true"
+			protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+			<md:AssertionConsumerService
+				Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
+				Location="%s"
+				index="0"
+				isDefault="true"/>
+		</md:SPSSODescriptor>
+	</md:EntityDescriptor>`,
+		a.config.EntityID,
+		a.config.SignAuthnRequests,
+		a.config.AssertionConsumerServiceURL,
+	)
 	
-	// Generate JWT tokens
-	tokens, err := jwtAuth.GenerateTokens(user)
-	if err != nil {
-		return nil, err
-	}
-	
-	return tokens, nil
+	return metadata, nil
 }
 
-// Helper functions
+// isValidEmail is a helper function to check if a string is a valid email
+func isValidEmail(email string) bool {
+	// In a real implementation, this would use a proper email validation
+	// For simplicity, we just check for the presence of '@'
+	return email != "" && contains(email, "@")
+}
 
-// fetchMetadata fetches and parses IdP metadata
-func fetchMetadata(config *SAMLConfig) error {
-	if config.IdPMetadataURL == "" {
-		return errors.New("metadata URL is empty")
+// contains is a helper function to check if a string contains a substring
+func contains(s, substr string) bool {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return true
+		}
 	}
-	
-	resp, err := http.Get(config.IdPMetadataURL)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	
-	data, err := ioutil.ReadAll(resp.Body)
-	if err != nil {
-		return err
-	}
-	
-	// Parse the metadata XML
-	// For real implementation, this would parse the XML to extract:
-	// - IdP Entity ID
-	// - SSO Service URL
-	// - IdP Certificate
-	
-	// Here's a simplified version:
-	config.IdPEntityID = "http://example.com/idp"
-	config.IdPSSOURL = "http://example.com/sso"
-	config.IdPCert = "simulated-cert"
-	
-	return nil
+	return false
 }

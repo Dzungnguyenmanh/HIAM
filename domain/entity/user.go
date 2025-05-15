@@ -2,90 +2,85 @@ package entity
 
 import (
 	"time"
-
-	"github.com/dgrijalva/jwt-go"
-	"gorm.io/gorm"
 )
 
-// User represents a user in the system
+// User represents a user entity
 type User struct {
-	gorm.Model
-	Email         string `gorm:"size:120;not null;unique;index"`
-	FullName      string `gorm:"size:100;not null"`
-	PasswordHash  string `gorm:"size:256"`
-	Provider      string `gorm:"size:20;not null;default:'local'"`
-	ProviderUserID string `gorm:"size:100"`
-	IsActive      bool   `gorm:"default:true"`
-	LastLoginAt   *time.Time
-	
-	// Relationships
-	Roles          []Role          `gorm:"many2many:user_roles;"`
-	ExternalLogins []ExternalLogin `gorm:"foreignKey:UserID"`
-	AuditLogs      []AuditLog      `gorm:"foreignKey:UserID"`
+	ID             uint      `json:"id" gorm:"primaryKey"`
+	Username       string    `json:"username" gorm:"uniqueIndex;not null"`
+	Email          string    `json:"email" gorm:"uniqueIndex;not null"`
+	PasswordHash   string    `json:"-" gorm:"not null"`
+	FirstName      string    `json:"first_name"`
+	LastName       string    `json:"last_name"`
+	FullName       string    `json:"full_name" gorm:"-"`
+	IsActive       bool      `json:"is_active" gorm:"default:true"`
+	Provider       string    `json:"provider" gorm:"default:'local'"`
+	ExternalID     *string   `json:"external_id,omitempty"`
+	TOTPEnabled    bool      `json:"totp_enabled" gorm:"default:false"`
+	TOTPSecret     string    `json:"-"`
+	LastLoginAt    *time.Time `json:"last_login_at"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+	DeletedAt      *time.Time `json:"-" gorm:"index"`
+	Roles          []Role    `json:"roles" gorm:"many2many:user_roles;"`
 }
 
-// Role represents a role in the system for RBAC
-type Role struct {
-	gorm.Model
-	Name        string `gorm:"size:50;not null;unique"`
-	Description string `gorm:"size:200"`
+// GetFullName returns the user's full name
+func (u *User) GetFullName() string {
+	if u.FullName != "" {
+		return u.FullName
+	}
 	
-	// Relationships
-	Users []User `gorm:"many2many:user_roles;"`
+	if u.FirstName != "" || u.LastName != "" {
+		u.FullName = u.FirstName + " " + u.LastName
+		return u.FullName
+	}
+	
+	return u.Username
 }
 
-// ExternalLogin represents an external authentication provider for a user
-type ExternalLogin struct {
-	gorm.Model
-	UserID      uint   `gorm:"not null"`
-	Provider    string `gorm:"size:20;not null"` // oauth, saml
-	ProviderName string `gorm:"size:50;not null"` // google, facebook, okta
-	ProviderKey string `gorm:"size:200;not null"` // External ID
-	Token       string `gorm:"type:text"`
-	ExpiresAt   *time.Time
-	
-	// Relationships
-	User User `gorm:"foreignKey:UserID"`
+// CustomClaims represents custom JWT claims
+type CustomClaims struct {
+	UserID uint   `json:"user_id"`
+	Email  string `json:"email"`
+	Roles  []string `json:"roles"`
 }
 
-// RefreshToken represents a JWT refresh token
+// RefreshToken represents a refresh token entity
 type RefreshToken struct {
-	gorm.Model
-	Token     string    `gorm:"size:256;not null;unique"`
-	UserID    uint      `gorm:"not null"`
-	ExpiresAt time.Time `gorm:"not null"`
-	Revoked   bool      `gorm:"default:false"`
+	ID        uint      `json:"id" gorm:"primaryKey"`
+	Token     string    `json:"token" gorm:"uniqueIndex;not null"`
+	UserID    uint      `json:"user_id" gorm:"not null"`
+	User      User      `json:"-" gorm:"foreignKey:UserID"`
+	ExpiresAt time.Time `json:"expires_at" gorm:"not null"`
+	Revoked   bool      `json:"revoked" gorm:"default:false"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// ExternalLogin represents external login information
+type ExternalLogin struct {
+	ID            uint      `json:"id" gorm:"primaryKey"`
+	UserID        uint      `json:"user_id" gorm:"not null"`
+	User          User      `json:"-" gorm:"foreignKey:UserID"`
+	Provider      string    `json:"provider" gorm:"not null"`        // e.g., "ldap", "oauth", "saml"
+	ProviderName  string    `json:"provider_name" gorm:"not null"`   // e.g., "Google", "Microsoft", "Okta"
+	ProviderKey   string    `json:"provider_key" gorm:"not null"`    // e.g., user ID in provider
+	ProviderData  string    `json:"provider_data,omitempty"`        // Additional data in JSON format
+	LastUsedAt    time.Time `json:"last_used_at"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 // AuditLog represents an audit log entry
 type AuditLog struct {
-	gorm.Model
-	UserID       *uint      `gorm:"index"`
-	Action       string     `gorm:"size:50;not null"`
-	ResourceType string     `gorm:"size:50"`
-	ResourceID   string     `gorm:"size:50"`
-	IPAddress    string     `gorm:"size:50"`
-	UserAgent    string     `gorm:"size:200"`
-	Details      string     `gorm:"type:text"`
-	
-	// Relationships
-	User *User `gorm:"foreignKey:UserID"`
-}
-
-// CustomClaims represents JWT claims for the user
-type CustomClaims struct {
-	UserID uint     `json:"uid"`
-	Email  string   `json:"email"`
-	Roles  []string `json:"roles"`
-	jwt.StandardClaims
-}
-
-// HasRole checks if user has a specific role
-func (u *User) HasRole(roleName string) bool {
-	for _, role := range u.Roles {
-		if role.Name == roleName {
-			return true
-		}
-	}
-	return false
+	ID           uint       `json:"id" gorm:"primaryKey"`
+	UserID       *uint      `json:"user_id,omitempty"`
+	User         *User      `json:"-" gorm:"foreignKey:UserID"`
+	Action       string     `json:"action" gorm:"not null"`    // e.g., "login", "logout", "create", "update", "delete"
+	ResourceType string     `json:"resource_type,omitempty"`  // e.g., "user", "role", "permission"
+	ResourceID   uint       `json:"resource_id,omitempty"`
+	Details      string     `json:"details,omitempty"`
+	IPAddress    string     `json:"ip_address,omitempty"`
+	UserAgent    string     `json:"user_agent,omitempty"`
+	Timestamp    time.Time  `json:"timestamp" gorm:"not null"`
 }

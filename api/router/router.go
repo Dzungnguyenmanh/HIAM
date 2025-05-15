@@ -1,99 +1,90 @@
 package router
 
 import (
-	"github.com/gin-contrib/cors"
-	"github.com/gin-gonic/gin"
-	"github.com/user-management/api/handler"
-	"github.com/user-management/api/middleware"
-	"github.com/user-management/domain/usecase"
-	"github.com/user-management/infrastructure/auth"
+        "github.com/gin-gonic/gin"
+        "github.com/user-management/api/handler"
+        "github.com/user-management/api/middleware"
 )
 
-// SetupRouter sets up the router with all routes
+// SetupRouter sets up the router
 func SetupRouter(
-	authUsecase usecase.AuthUsecase,
-	userUsecase usecase.UserUsecase,
-	roleUsecase usecase.RoleUsecase,
-	jwtAuth *auth.JWTAuth,
-	oauthAuth *auth.OAuthAuth,
-	samlAuth *auth.SAMLAuth,
+        authHandler *handler.AuthHandler,
+        userHandler *handler.UserHandler,
+        roleHandler *handler.RoleHandler,
+        authMiddleware *middleware.AuthMiddleware,
 ) *gin.Engine {
-	r := gin.Default()
+        r := gin.Default()
+        
+        // Health check routes
+        healthHandler := handler.NewHealthHandler()
+        r.GET("/api/health", healthHandler.HealthCheck)
+        r.GET("/api/health/readiness", healthHandler.ReadinessCheck)
+        r.GET("/api/health/liveness", healthHandler.LivenessCheck)
 
-	// CORS configuration
-	corsConfig := cors.DefaultConfig()
-	corsConfig.AllowAllOrigins = true
-	corsConfig.AllowCredentials = true
-	corsConfig.AllowHeaders = append(corsConfig.AllowHeaders, "Authorization")
-	r.Use(cors.New(corsConfig))
+        // Public routes
+        auth := r.Group("/api/auth")
+        {
+                auth.POST("/login", authHandler.Login)
+                auth.POST("/register", authHandler.Register)
+                auth.POST("/refresh", authHandler.RefreshToken)
+                auth.POST("/logout", authHandler.Logout)
 
-	// Create handlers
-	authHandler := handler.NewAuthHandler(authUsecase, jwtAuth)
+                // LDAP auth
+                auth.POST("/ldap/login", authHandler.LDAPLogin)
 
-	// Public routes
-	r.GET("/health", func(c *gin.Context) {
-		c.JSON(200, gin.H{
-			"status": "ok",
-			"service": "user-management",
-		})
-	})
+                // TOTP
+                auth.POST("/totp/verify", authHandler.TOTPVerify)
 
-	// Auth routes
-	auth := r.Group("/api/auth")
-	{
-		auth.POST("/login", authHandler.Login)
-		auth.POST("/register", authHandler.Register)
-		auth.POST("/refresh", authHandler.RefreshToken)
-		auth.POST("/logout", authHandler.Logout)
+                // OAuth
+                auth.GET("/oauth/:provider", authHandler.OAuthLogin)
+                auth.GET("/oauth/callback/:provider", authHandler.OAuthCallback)
 
-		// Protected routes
-		authProtected := auth.Group("")
-		authProtected.Use(middleware.AuthMiddleware(jwtAuth))
-		{
-			authProtected.GET("/me", authHandler.GetCurrentUser)
-		}
+                // SAML
+                auth.GET("/saml/login", authHandler.SAMLLogin)
+                auth.POST("/saml/acs", authHandler.SAMLCallback)
+        }
 
-		// OAuth routes
-		// These will be implemented later
-		// auth.GET("/oauth/:provider", oauthHandler.InitiateOAuth)
-		// auth.GET("/oauth/:provider/callback", oauthHandler.OAuthCallback)
+        // Protected routes
+        api := r.Group("/api")
+        api.Use(authMiddleware.Authenticate())
+        {
+                // User routes
+                user := api.Group("/users")
+                {
+                        user.GET("/me", authHandler.GetCurrentUser)
+                        user.POST("/totp/enable", authHandler.EnableTOTP)
+                        user.POST("/totp/verify", authHandler.VerifyAndEnableTOTP)
+                        user.POST("/totp/disable", authHandler.DisableTOTP)
 
-		// SAML routes
-		// These will be implemented later
-		// auth.GET("/saml", samlHandler.InitiateSAML)
-		// auth.POST("/saml/callback", samlHandler.SAMLCallback)
-	}
+                        // Admin only routes
+                        admin := user.Group("/")
+                        admin.Use(authMiddleware.HasRole("admin"))
+                        {
+                                // More user management endpoints for admins
+                                // (implement these in user_handler.go)
+                                admin.GET("/", userHandler.ListUsers)
+                                admin.GET("/:id", userHandler.GetUser)
+                                admin.POST("/", userHandler.CreateUser)
+                                admin.PUT("/:id", userHandler.UpdateUser)
+                                admin.DELETE("/:id", userHandler.DeleteUser)
+                        }
+                }
 
-	// Admin routes
-	admin := r.Group("/api/admin")
-	admin.Use(middleware.AuthMiddleware(jwtAuth))
-	admin.Use(middleware.RoleMiddleware("admin"))
-	{
-		// These will be implemented later
-		// Admin user management routes
-		// admin.GET("/users", userHandler.ListUsers)
-		// admin.GET("/users/:id", userHandler.GetUser)
-		// admin.POST("/users", userHandler.CreateUser)
-		// admin.PUT("/users/:id", userHandler.UpdateUser)
-		// admin.DELETE("/users/:id", userHandler.DeleteUser)
+                // Role routes (admin only)
+                role := api.Group("/roles")
+                role.Use(authMiddleware.HasRole("admin"))
+                {
+                        role.GET("/", roleHandler.ListRoles)
+                        role.GET("/:id", roleHandler.GetRole)
+                        role.POST("/", roleHandler.CreateRole)
+                        role.PUT("/:id", roleHandler.UpdateRole)
+                        role.DELETE("/:id", roleHandler.DeleteRole)
+                        
+                        // User-role management
+                        role.POST("/:roleId/users/:userId", roleHandler.AssignRoleToUser)
+                        role.DELETE("/:roleId/users/:userId", roleHandler.RemoveRoleFromUser)
+                }
+        }
 
-		// Admin role management routes
-		// admin.GET("/roles", roleHandler.ListRoles)
-		// admin.GET("/roles/:id", roleHandler.GetRole)
-		// admin.POST("/roles", roleHandler.CreateRole)
-		// admin.PUT("/roles/:id", roleHandler.UpdateRole)
-		// admin.DELETE("/roles/:id", roleHandler.DeleteRole)
-	}
-
-	// User profile routes
-	profile := r.Group("/api/profile")
-	profile.Use(middleware.AuthMiddleware(jwtAuth))
-	{
-		// These will be implemented later
-		// profile.GET("", profileHandler.GetProfile)
-		// profile.PUT("", profileHandler.UpdateProfile)
-		// profile.PUT("/password", profileHandler.ChangePassword)
-	}
-
-	return r
+        return r
 }

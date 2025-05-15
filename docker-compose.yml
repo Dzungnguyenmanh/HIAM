@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/usermanagement
+      - REDIS_URL=redis://redis:6379
+      - DEFAULT_ADMIN_PASSWORD=Admin@123
+      - JWT_SECRET=change-this-in-production
+    depends_on:
+      - db
+      - redis
+    command: >
+      sh -c "
+        # Wait for database to be ready
+        echo 'Waiting for database to be ready...'
+        while ! nc -z db 5432; do
+          sleep 1
+        done
+        
+        # Run migrations
+        echo 'Running migrations...'
+        ./migrator
+        
+        # Start the application
+        echo 'Starting application...'
+        ./app
+      "
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  db:
+    image: postgres:14-alpine
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=usermanagement
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - app-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  app-network:
+    driver: bridge
