@@ -1,4 +1,4 @@
-modules = ["python-3.11", "go-1.22", "golang"]
+modules = ["python-3.11", "go-1.22", "golang", "golang-1.22"]
 
 [nix]
 channel = "stable-24_05"
