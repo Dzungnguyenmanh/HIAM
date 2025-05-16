@@ -1,0 +1,2157 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<title>Quản lý người dùng - Hệ thống IAM</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/iam-ui.css') }}">
+<style>
+    .user-management-container {
+        padding: 1.5rem;
+    }
+    
+    .dashboard-header {
+        margin-bottom: 1.5rem;
+    }
+    
+    .iam-card {
+        background-color: var(--bs-body-bg);
+        border-radius: 0.5rem;
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+        overflow: hidden;
+        margin-bottom: 1.5rem;
+    }
+    
+    .iam-card-body {
+        padding: 1.5rem;
+    }
+    
+    .iam-card-header {
+        padding: 1.25rem 1.5rem;
+        background-color: rgba(var(--bs-secondary-rgb), 0.05);
+        border-bottom: 1px solid rgba(var(--bs-secondary-rgb), 0.1);
+    }
+    
+    .user-table {
+        width: 100%;
+        margin-bottom: 0;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+    
+    .user-table thead th {
+        background-color: rgba(var(--bs-secondary-rgb), 0.05);
+        color: var(--bs-secondary);
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid rgba(var(--bs-secondary-rgb), 0.1);
+    }
+    
+    .user-table tbody td {
+        padding: 1rem;
+        border-bottom: 1px solid rgba(var(--bs-secondary-rgb), 0.1);
+        vertical-align: middle;
+    }
+    
+    .user-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+    
+    .user-avatar {
+        width: 36px;
+        height: 36px;
+        background-color: var(--bs-primary);
+        color: white;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 0.875rem;
+    }
+    
+    .role-badge {
+        padding: 0.25rem 0.5rem;
+        border-radius: 2rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        display: inline-block;
+    }
+    
+    .role-badge.admin {
+        background-color: rgba(var(--bs-danger-rgb), 0.1);
+        color: var(--bs-danger);
+    }
+    
+    .role-badge.user {
+        background-color: rgba(var(--bs-success-rgb), 0.1);
+        color: var(--bs-success);
+    }
+    
+    .role-badge.manager {
+        background-color: rgba(var(--bs-primary-rgb), 0.1);
+        color: var(--bs-primary);
+    }
+    
+    .role-badge.guest {
+        background-color: rgba(var(--bs-secondary-rgb), 0.1);
+        color: var(--bs-secondary);
+    }
+    
+    .user-status {
+        padding: 0.25rem 0.5rem;
+        border-radius: 2rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        display: inline-block;
+    }
+    
+    .user-status.active {
+        background-color: rgba(var(--bs-success-rgb), 0.1);
+        color: var(--bs-success);
+    }
+    
+    .user-status.inactive {
+        background-color: rgba(var(--bs-secondary-rgb), 0.1);
+        color: var(--bs-secondary);
+    }
+    
+    .user-status.locked {
+        background-color: rgba(var(--bs-warning-rgb), 0.1);
+        color: var(--bs-warning);
+    }
+    
+    .btn-action {
+        padding: 0.375rem;
+        line-height: 1;
+    }
+    
+    .user-detail-section {
+        margin-bottom: 2rem;
+    }
+    
+    .user-detail-section h3 {
+        font-size: 1.25rem;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+    }
+    
+    .user-detail-section h3 i {
+        margin-right: 0.5rem;
+    }
+    
+    .user-activity-item {
+        display: flex;
+        margin-bottom: 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid rgba(var(--bs-secondary-rgb), 0.1);
+    }
+    
+    .user-activity-icon {
+        background-color: rgba(var(--bs-primary-rgb), 0.1);
+        color: var(--bs-primary);
+        height: 2.5rem;
+        width: 2.5rem;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 1rem;
+    }
+    
+    .user-activity-content {
+        flex: 1;
+    }
+    
+    .user-activity-content strong {
+        display: block;
+        margin-bottom: 0.25rem;
+    }
+    
+    .user-activity-content span {
+        color: var(--bs-secondary);
+        font-size: 0.875rem;
+    }
+    
+    .user-activity-time {
+        color: var(--bs-secondary);
+        font-size: 0.75rem;
+        white-space: nowrap;
+    }
+    
+    .user-detail-header {
+        display: flex;
+        align-items: center;
+        margin-bottom: 2rem;
+    }
+    
+    .user-detail-avatar {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        background-color: var(--bs-primary);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        font-weight: 600;
+        margin-right: 1.5rem;
+    }
+    
+    .user-detail-info h2 {
+        margin-bottom: 0.5rem;
+    }
+    
+    .user-detail-info p {
+        margin-bottom: 0;
+        color: var(--bs-secondary);
+    }
+    
+    .user-stat-card {
+        background-color: var(--bs-body-bg);
+        border-radius: 0.5rem;
+        padding: 1.5rem;
+        height: 100%;
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    }
+    
+    .user-stat-card h4 {
+        color: var(--bs-secondary);
+        font-size: 0.875rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.75rem;
+    }
+    
+    .user-stat-value {
+        font-size: 1.75rem;
+        font-weight: 600;
+    }
+    
+    .user-stat-card .progress {
+        height: 4px;
+        margin-top: 0.5rem;
+    }
+    
+    .detail-nav-tabs {
+        border-bottom: 2px solid rgba(var(--bs-secondary-rgb), 0.1);
+        margin-bottom: 1.5rem;
+    }
+    
+    .detail-nav-tabs .nav-link {
+        border: none;
+        border-bottom: 2px solid transparent;
+        margin-bottom: -2px;
+        padding: 0.75rem 1.25rem;
+        font-weight: 500;
+        color: var(--bs-secondary);
+    }
+    
+    .detail-nav-tabs .nav-link.active {
+        color: var(--bs-primary);
+        border-bottom-color: var(--bs-primary);
+    }
+    
+    .permission-card {
+        margin-bottom: 1.5rem;
+        border: 1px solid rgba(var(--bs-secondary-rgb), 0.1);
+        border-radius: 0.5rem;
+        overflow: hidden;
+    }
+    
+    .permission-card-header {
+        padding: 1rem 1.5rem;
+        background-color: rgba(var(--bs-secondary-rgb), 0.05);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid rgba(var(--bs-secondary-rgb), 0.1);
+    }
+    
+    .permission-card-body {
+        padding: 1.5rem;
+    }
+    
+    .permission-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    .permission-group:last-child {
+        margin-bottom: 0;
+    }
+    
+    .permission-group-title {
+        font-weight: 600;
+        margin-bottom: 0.75rem;
+    }
+    
+    .permission-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.5rem 0;
+    }
+    
+    .permission-item:not(:last-child) {
+        border-bottom: 1px solid rgba(var(--bs-secondary-rgb), 0.1);
+    }
+    
+    .permission-item-title {
+        font-weight: 500;
+    }
+    
+    .permission-item-description {
+        color: var(--bs-secondary);
+        font-size: 0.875rem;
+        margin-top: 0.25rem;
+    }
+    
+    .device-session {
+        display: flex;
+        align-items: center;
+        padding: 1rem 0;
+        border-bottom: 1px solid rgba(var(--bs-secondary-rgb), 0.1);
+    }
+    
+    .device-session:last-child {
+        border-bottom: none;
+    }
+    
+    .device-icon {
+        width: 2.5rem;
+        height: 2.5rem;
+        background-color: rgba(var(--bs-primary-rgb), 0.1);
+        color: var(--bs-primary);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 1rem;
+    }
+    
+    .device-info {
+        flex: 1;
+    }
+    
+    .device-name {
+        font-weight: 500;
+        margin-bottom: 0.25rem;
+    }
+    
+    .device-meta {
+        color: var(--bs-secondary);
+        font-size: 0.875rem;
+    }
+    
+    .device-status {
+        margin-left: 1rem;
+    }
+    
+    .oauth-connection {
+        display: flex;
+        align-items: center;
+        padding: 1rem 0;
+        border-bottom: 1px solid rgba(var(--bs-secondary-rgb), 0.1);
+    }
+    
+    .oauth-connection:last-child {
+        border-bottom: none;
+    }
+    
+    .oauth-icon {
+        width: 2.5rem;
+        height: 2.5rem;
+        margin-right: 1rem;
+    }
+    
+    .oauth-info {
+        flex: 1;
+    }
+    
+    .oauth-name {
+        font-weight: 500;
+        margin-bottom: 0.25rem;
+    }
+    
+    .oauth-meta {
+        color: var(--bs-secondary);
+        font-size: 0.875rem;
+    }
+    
+    #userDetailSpinner {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 300px;
+    }
+    
+    .batch-action-bar {
+        display: none;
+        padding: 0.75rem 1.5rem;
+        background-color: var(--bs-primary);
+        color: white;
+        border-radius: 0.5rem;
+        margin-bottom: 1rem;
+    }
+    
+    .user-filter-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 1rem 0;
+    }
+    
+    .filter-tag {
+        display: inline-flex;
+        align-items: center;
+        background-color: rgba(var(--bs-primary-rgb), 0.1);
+        color: var(--bs-primary);
+        padding: 0.35rem 0.75rem;
+        border-radius: 2rem;
+        font-size: 0.875rem;
+    }
+    
+    .filter-tag .filter-tag-remove {
+        margin-left: 0.5rem;
+        cursor: pointer;
+    }
+    
+    .bulk-select-dropdown {
+        position: relative;
+    }
+    
+    .bulk-action-checkbox {
+        width: 1.2rem;
+        height: 1.2rem;
+    }
+    
+    .advanced-filters-panel {
+        display: none;
+        padding: 1.5rem;
+        border-top: 1px solid rgba(var(--bs-secondary-rgb), 0.1);
+    }
+    
+    .toggle-advanced-filters {
+        display: block;
+        text-align: center;
+        padding: 0.5rem;
+        color: var(--bs-primary);
+        text-decoration: none;
+        font-weight: 500;
+        border-top: 1px solid rgba(var(--bs-secondary-rgb), 0.1);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="user-management-container">
+    <!-- Main View (User List) -->
+    <div id="userList">
+        <!-- Page Header -->
+        <div class="dashboard-header">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <h1>Quản lý người dùng</h1>
+                    <p class="text-muted">Quản lý người dùng và phân quyền truy cập</p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
+                        <i data-feather="user-plus"></i> Thêm người dùng
+                    </button>
+                    <div class="btn-group ms-2" role="group">
+                        <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i data-feather="more-horizontal"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="#" id="importUsers"><i data-feather="upload" class="me-2"></i> Nhập người dùng</a></li>
+                            <li><a class="dropdown-item" href="#" id="exportUsers"><i data-feather="download" class="me-2"></i> Xuất người dùng</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="#" id="refreshUserList"><i data-feather="refresh-cw" class="me-2"></i> Làm mới</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Batch Action Bar (appears when selecting multiple users) -->
+        <div class="batch-action-bar d-flex justify-content-between align-items-center" id="batchActionBar">
+            <div>
+                <span id="selectedCount">0</span> người dùng được chọn
+            </div>
+            <div>
+                <button class="btn btn-sm btn-light" id="batchActivate">Kích hoạt</button>
+                <button class="btn btn-sm btn-light" id="batchDeactivate">Vô hiệu hóa</button>
+                <button class="btn btn-sm btn-light" id="batchDelete">Xóa</button>
+                <button class="btn btn-sm btn-light" id="cancelSelection">Hủy</button>
+            </div>
+        </div>
+
+        <!-- User Filters -->
+        <div class="iam-card mb-4">
+            <div class="iam-card-body">
+                <div class="row">
+                    <div class="col-md-8 mb-3 mb-md-0">
+                        <label for="userSearch" class="form-label">Tìm kiếm người dùng</label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i data-feather="search" style="width: 1rem; height: 1rem;"></i></span>
+                            <input type="text" class="form-control" id="userSearch" placeholder="Tên, email hoặc ID">
+                            <button class="btn btn-outline-secondary" type="button" id="toggleAdvancedSearch">
+                                <i data-feather="sliders"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-2 mb-3 mb-md-0">
+                        <label for="roleFilter" class="form-label">Vai trò</label>
+                        <select class="form-select" id="roleFilter">
+                            <option value="">Tất cả</option>
+                            <option value="admin">Quản trị viên</option>
+                            <option value="user">Người dùng</option>
+                            <option value="manager">Quản lý</option>
+                            <option value="guest">Khách</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 mb-3 mb-md-0">
+                        <label for="statusFilter" class="form-label">Trạng thái</label>
+                        <select class="form-select" id="statusFilter">
+                            <option value="">Tất cả</option>
+                            <option value="active">Đang hoạt động</option>
+                            <option value="inactive">Không hoạt động</option>
+                            <option value="locked">Đã khóa</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Active Filters Tags -->
+                <div class="user-filter-tags" id="filterTags"></div>
+
+                <!-- Advanced Search Panel -->
+                <div class="advanced-filters-panel" id="advancedFiltersPanel">
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="departmentFilter" class="form-label">Phòng ban</label>
+                            <select class="form-select" id="departmentFilter">
+                                <option value="">Tất cả phòng ban</option>
+                                <option value="it">CNTT</option>
+                                <option value="hr">Nhân sự</option>
+                                <option value="finance">Tài chính</option>
+                                <option value="marketing">Marketing</option>
+                                <option value="operations">Vận hành</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="locationFilter" class="form-label">Vị trí</label>
+                            <select class="form-select" id="locationFilter">
+                                <option value="">Tất cả vị trí</option>
+                                <option value="hcm">TP. Hồ Chí Minh</option>
+                                <option value="hanoi">Hà Nội</option>
+                                <option value="danang">Đà Nẵng</option>
+                                <option value="remote">Từ xa</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="mfaFilter" class="form-label">Trạng thái MFA</label>
+                            <select class="form-select" id="mfaFilter">
+                                <option value="">Tất cả</option>
+                                <option value="enabled">Đã bật</option>
+                                <option value="disabled">Đã tắt</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="createdDateFilter" class="form-label">Ngày tạo</label>
+                            <select class="form-select" id="createdDateFilter">
+                                <option value="">Bất kỳ</option>
+                                <option value="today">Hôm nay</option>
+                                <option value="week">Tuần này</option>
+                                <option value="month">Tháng này</option>
+                                <option value="quarter">Quý này</option>
+                                <option value="year">Năm nay</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="lastLoginFilter" class="form-label">Đăng nhập cuối</label>
+                            <select class="form-select" id="lastLoginFilter">
+                                <option value="">Bất kỳ</option>
+                                <option value="today">Hôm nay</option>
+                                <option value="week">Tuần này</option>
+                                <option value="month">Tháng này</option>
+                                <option value="year">Năm nay</option>
+                                <option value="never">Chưa bao giờ</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="authMethodFilter" class="form-label">Phương thức xác thực</label>
+                            <select class="form-select" id="authMethodFilter">
+                                <option value="">Tất cả</option>
+                                <option value="password">Mật khẩu</option>
+                                <option value="oauth">OAuth/OIDC</option>
+                                <option value="saml">SAML</option>
+                                <option value="ldap">LDAP</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end">
+                        <button type="button" class="btn btn-outline-secondary me-2" id="resetAdvancedFilters">Đặt lại</button>
+                        <button type="button" class="btn btn-primary" id="applyAdvancedFilters">Áp dụng bộ lọc</button>
+                    </div>
+                </div>
+                
+                <a href="#" class="toggle-advanced-filters" id="toggleAdvancedFiltersLink">
+                    <span class="show-filters-text">Hiện bộ lọc nâng cao</span>
+                    <span class="hide-filters-text" style="display: none;">Ẩn bộ lọc nâng cao</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- User List -->
+        <div class="iam-card">
+            <div class="iam-card-body">
+                <div class="table-responsive">
+                    <table class="user-table" id="userTable">
+                        <thead>
+                            <tr>
+                                <th width="40">
+                                    <div class="form-check">
+                                        <input class="form-check-input bulk-action-checkbox" type="checkbox" id="selectAllUsers">
+                                    </div>
+                                </th>
+                                <th>Người dùng</th>
+                                <th>Vai trò</th>
+                                <th>Phòng ban</th>
+                                <th>Trạng thái</th>
+                                <th>MFA</th>
+                                <th>Đăng nhập cuối</th>
+                                <th width="120">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <div class="form-check">
+                                        <input class="form-check-input bulk-action-checkbox user-select-checkbox" type="checkbox" data-user-id="1">
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="user-avatar me-2" style="background-color: #4361ee;">JS</div>
+                                        <div>
+                                            <div>Nguyễn Văn An</div>
+                                            <div class="text-muted small">an.nguyen@example.com</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="role-badge admin">Quản trị viên</span>
+                                </td>
+                                <td>CNTT</td>
+                                <td>
+                                    <span class="user-status active">Đang hoạt động</span>
+                                </td>
+                                <td>
+                                    <i data-feather="check-circle" class="text-success" style="width: 1rem; height: 1rem;"></i>
+                                    TOTP
+                                </td>
+                                <td>5 phút trước</td>
+                                <td>
+                                    <div class="btn-group">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="view" data-user-id="1">
+                                            <i data-feather="eye" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="edit" data-user-id="1">
+                                            <i data-feather="edit" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                                            <span class="visually-hidden">Xem thêm</span>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="#" data-action="permissions" data-user-id="1"><i data-feather="shield" class="me-2"></i> Quản lý quyền</a></li>
+                                            <li><a class="dropdown-item" href="#" data-action="reset-password" data-user-id="1"><i data-feather="key" class="me-2"></i> Đặt lại mật khẩu</a></li>
+                                            <li><a class="dropdown-item" href="#" data-action="enable-mfa" data-user-id="1"><i data-feather="lock" class="me-2"></i> Thiết lập MFA</a></li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li><a class="dropdown-item text-danger" href="#" data-action="delete" data-user-id="1"><i data-feather="trash-2" class="me-2"></i> Xóa</a></li>
+                                        </ul>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="form-check">
+                                        <input class="form-check-input bulk-action-checkbox user-select-checkbox" type="checkbox" data-user-id="2">
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="user-avatar me-2" style="background-color: #3a86ff;">TH</div>
+                                        <div>
+                                            <div>Trần Thị Hương</div>
+                                            <div class="text-muted small">huong.tran@example.com</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="role-badge manager">Quản lý</span>
+                                </td>
+                                <td>Nhân sự</td>
+                                <td>
+                                    <span class="user-status active">Đang hoạt động</span>
+                                </td>
+                                <td>
+                                    <i data-feather="check-circle" class="text-success" style="width: 1rem; height: 1rem;"></i>
+                                    WebAuthn
+                                </td>
+                                <td>3 giờ trước</td>
+                                <td>
+                                    <div class="btn-group">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="view" data-user-id="2">
+                                            <i data-feather="eye" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="edit" data-user-id="2">
+                                            <i data-feather="edit" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                                            <span class="visually-hidden">Xem thêm</span>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="#" data-action="permissions" data-user-id="2"><i data-feather="shield" class="me-2"></i> Quản lý quyền</a></li>
+                                            <li><a class="dropdown-item" href="#" data-action="reset-password" data-user-id="2"><i data-feather="key" class="me-2"></i> Đặt lại mật khẩu</a></li>
+                                            <li><a class="dropdown-item" href="#" data-action="enable-mfa" data-user-id="2"><i data-feather="lock" class="me-2"></i> Thiết lập MFA</a></li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li><a class="dropdown-item text-danger" href="#" data-action="delete" data-user-id="2"><i data-feather="trash-2" class="me-2"></i> Xóa</a></li>
+                                        </ul>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="form-check">
+                                        <input class="form-check-input bulk-action-checkbox user-select-checkbox" type="checkbox" data-user-id="3">
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="user-avatar me-2" style="background-color: #4cc9f0;">ĐM</div>
+                                        <div>
+                                            <div>Đỗ Minh Quân</div>
+                                            <div class="text-muted small">quan.do@example.com</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="role-badge user">Người dùng</span>
+                                </td>
+                                <td>Tài chính</td>
+                                <td>
+                                    <span class="user-status inactive">Không hoạt động</span>
+                                </td>
+                                <td>
+                                    <i data-feather="x-circle" class="text-danger" style="width: 1rem; height: 1rem;"></i>
+                                    Đã tắt
+                                </td>
+                                <td>2 tuần trước</td>
+                                <td>
+                                    <div class="btn-group">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="view" data-user-id="3">
+                                            <i data-feather="eye" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="edit" data-user-id="3">
+                                            <i data-feather="edit" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                                            <span class="visually-hidden">Xem thêm</span>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="#" data-action="permissions" data-user-id="3"><i data-feather="shield" class="me-2"></i> Quản lý quyền</a></li>
+                                            <li><a class="dropdown-item" href="#" data-action="reset-password" data-user-id="3"><i data-feather="key" class="me-2"></i> Đặt lại mật khẩu</a></li>
+                                            <li><a class="dropdown-item" href="#" data-action="enable-mfa" data-user-id="3"><i data-feather="lock" class="me-2"></i> Thiết lập MFA</a></li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li><a class="dropdown-item text-danger" href="#" data-action="delete" data-user-id="3"><i data-feather="trash-2" class="me-2"></i> Xóa</a></li>
+                                        </ul>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="form-check">
+                                        <input class="form-check-input bulk-action-checkbox user-select-checkbox" type="checkbox" data-user-id="4">
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="user-avatar me-2" style="background-color: #f72585;">LP</div>
+                                        <div>
+                                            <div>Lê Thị Phương</div>
+                                            <div class="text-muted small">phuong.le@example.com</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="role-badge user">Người dùng</span>
+                                </td>
+                                <td>Marketing</td>
+                                <td>
+                                    <span class="user-status locked">Đã khóa</span>
+                                </td>
+                                <td>
+                                    <i data-feather="check-circle" class="text-success" style="width: 1rem; height: 1rem;"></i>
+                                    TOTP
+                                </td>
+                                <td>1 tháng trước</td>
+                                <td>
+                                    <div class="btn-group">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="view" data-user-id="4">
+                                            <i data-feather="eye" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="edit" data-user-id="4">
+                                            <i data-feather="edit" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                                            <span class="visually-hidden">Xem thêm</span>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="#" data-action="permissions" data-user-id="4"><i data-feather="shield" class="me-2"></i> Quản lý quyền</a></li>
+                                            <li><a class="dropdown-item" href="#" data-action="reset-password" data-user-id="4"><i data-feather="key" class="me-2"></i> Đặt lại mật khẩu</a></li>
+                                            <li><a class="dropdown-item" href="#" data-action="enable-mfa" data-user-id="4"><i data-feather="lock" class="me-2"></i> Thiết lập MFA</a></li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li><a class="dropdown-item text-danger" href="#" data-action="delete" data-user-id="4"><i data-feather="trash-2" class="me-2"></i> Xóa</a></li>
+                                        </ul>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="form-check">
+                                        <input class="form-check-input bulk-action-checkbox user-select-checkbox" type="checkbox" data-user-id="5">
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="user-avatar me-2" style="background-color: #7209b7;">HT</div>
+                                        <div>
+                                            <div>Hoàng Văn Tuấn</div>
+                                            <div class="text-muted small">tuan.hoang@example.com</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="role-badge guest">Khách</span>
+                                </td>
+                                <td>Vận hành</td>
+                                <td>
+                                    <span class="user-status active">Đang hoạt động</span>
+                                </td>
+                                <td>
+                                    <i data-feather="x-circle" class="text-danger" style="width: 1rem; height: 1rem;"></i>
+                                    Đã tắt
+                                </td>
+                                <td>Hôm qua</td>
+                                <td>
+                                    <div class="btn-group">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="view" data-user-id="5">
+                                            <i data-feather="eye" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="edit" data-user-id="5">
+                                            <i data-feather="edit" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                                            <span class="visually-hidden">Xem thêm</span>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="#" data-action="permissions" data-user-id="5"><i data-feather="shield" class="me-2"></i> Quản lý quyền</a></li>
+                                            <li><a class="dropdown-item" href="#" data-action="reset-password" data-user-id="5"><i data-feather="key" class="me-2"></i> Đặt lại mật khẩu</a></li>
+                                            <li><a class="dropdown-item" href="#" data-action="enable-mfa" data-user-id="5"><i data-feather="lock" class="me-2"></i> Thiết lập MFA</a></li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li><a class="dropdown-item text-danger" href="#" data-action="delete" data-user-id="5"><i data-feather="trash-2" class="me-2"></i> Xóa</a></li>
+                                        </ul>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div class="d-flex justify-content-between align-items-center mt-4">
+                    <div>
+                        <span class="text-muted">Hiển thị 1-5 của 156 người dùng</span>
+                    </div>
+                    <nav aria-label="User pagination">
+                        <ul class="pagination">
+                            <li class="page-item disabled">
+                                <a class="page-link" href="#" aria-label="Previous">
+                                    <span aria-hidden="true">&laquo;</span>
+                                </a>
+                            </li>
+                            <li class="page-item active"><a class="page-link" href="#">1</a></li>
+                            <li class="page-item"><a class="page-link" href="#">2</a></li>
+                            <li class="page-item"><a class="page-link" href="#">3</a></li>
+                            <li class="page-item">
+                                <a class="page-link" href="#" aria-label="Next">
+                                    <span aria-hidden="true">&raquo;</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Detail View -->
+    <div id="userDetail" style="display: none;">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <button type="button" class="btn btn-outline-secondary" id="backToUserList">
+                <i data-feather="arrow-left"></i> Quay lại danh sách
+            </button>
+            <div>
+                <button type="button" class="btn btn-outline-primary me-2" id="editUserBtn">
+                    <i data-feather="edit"></i> Chỉnh sửa
+                </button>
+                <div class="btn-group">
+                    <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i data-feather="more-horizontal"></i> Thao tác
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" href="#" id="resetPasswordBtn"><i data-feather="key" class="me-2"></i> Đặt lại mật khẩu</a></li>
+                        <li><a class="dropdown-item" href="#" id="managePermissionsBtn"><i data-feather="shield" class="me-2"></i> Quản lý quyền</a></li>
+                        <li><a class="dropdown-item" href="#" id="enableMfaBtn"><i data-feather="lock" class="me-2"></i> Thiết lập MFA</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="#" id="activateUserBtn"><i data-feather="toggle-right" class="me-2"></i> Kích hoạt người dùng</a></li>
+                        <li><a class="dropdown-item" href="#" id="deactivateUserBtn"><i data-feather="toggle-left" class="me-2"></i> Vô hiệu hóa người dùng</a></li>
+                        <li><a class="dropdown-item" href="#" id="unlockUserBtn"><i data-feather="unlock" class="me-2"></i> Mở khóa tài khoản</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item text-danger" href="#" id="deleteUserBtn"><i data-feather="trash-2" class="me-2"></i> Xóa người dùng</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div id="userDetailSpinner">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Đang tải...</span>
+            </div>
+        </div>
+
+        <div id="userDetailContent" style="display: none;">
+            <!-- User Header -->
+            <div class="user-detail-header">
+                <div class="user-detail-avatar" id="userDetailAvatar">TH</div>
+                <div class="user-detail-info">
+                    <h2 id="userDetailName">Trần Thị Hương</h2>
+                    <div class="d-flex align-items-center">
+                        <span class="role-badge manager me-2" id="userDetailRole">Quản lý</span>
+                        <span class="user-status active me-3" id="userDetailStatus">Đang hoạt động</span>
+                        <span class="text-muted" id="userDetailEmail">huong.tran@example.com</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- User Stats -->
+            <div class="row mb-4">
+                <div class="col-md-3 mb-3 mb-md-0">
+                    <div class="user-stat-card">
+                        <h4>Đăng nhập cuối</h4>
+                        <div class="user-stat-value" id="userDetailLastLogin">3 giờ trước</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3 mb-md-0">
+                    <div class="user-stat-card">
+                        <h4>Đăng nhập thất bại</h4>
+                        <div class="user-stat-value" id="userDetailFailedLogins">0</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3 mb-md-0">
+                    <div class="user-stat-card">
+                        <h4>Phiên hiện tại</h4>
+                        <div class="user-stat-value" id="userDetailActiveSessions">2</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="user-stat-card">
+                        <h4>Tạo tài khoản</h4>
+                        <div class="user-stat-value" id="userDetailCreated">14/03/2024</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- User Detail Tabs -->
+            <ul class="nav nav-tabs detail-nav-tabs" id="userDetailTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="overview-tab" data-bs-toggle="tab" data-bs-target="#overview-tab-pane" type="button" role="tab" aria-controls="overview-tab-pane" aria-selected="true">Tổng quan</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="activity-tab" data-bs-toggle="tab" data-bs-target="#activity-tab-pane" type="button" role="tab" aria-controls="activity-tab-pane" aria-selected="false">Hoạt động</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="permissions-tab" data-bs-toggle="tab" data-bs-target="#permissions-tab-pane" type="button" role="tab" aria-controls="permissions-tab-pane" aria-selected="false">Quyền</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="sessions-tab" data-bs-toggle="tab" data-bs-target="#sessions-tab-pane" type="button" role="tab" aria-controls="sessions-tab-pane" aria-selected="false">Phiên & Thiết bị</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="auth-tab" data-bs-toggle="tab" data-bs-target="#auth-tab-pane" type="button" role="tab" aria-controls="auth-tab-pane" aria-selected="false">Xác thực</button>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="userDetailTabContent">
+                <!-- Overview Tab -->
+                <div class="tab-pane fade show active" id="overview-tab-pane" role="tabpanel" aria-labelledby="overview-tab" tabindex="0">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="iam-card mb-4">
+                                <div class="iam-card-header d-flex justify-content-between align-items-center">
+                                    <h3 class="mb-0">Thông tin cá nhân</h3>
+                                    <button class="btn btn-sm btn-outline-secondary" id="editProfileBtn">
+                                        <i data-feather="edit" style="width: 1rem; height: 1rem;"></i>
+                                    </button>
+                                </div>
+                                <div class="iam-card-body">
+                                    <div class="row mb-3">
+                                        <div class="col-md-4 text-muted">Họ và tên:</div>
+                                        <div class="col-md-8">Trần Thị Hương</div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-4 text-muted">Email:</div>
+                                        <div class="col-md-8">huong.tran@example.com</div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-4 text-muted">Vai trò:</div>
+                                        <div class="col-md-8">Quản lý</div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-4 text-muted">Phòng ban:</div>
+                                        <div class="col-md-8">Nhân sự</div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-4 text-muted">Chức vụ:</div>
+                                        <div class="col-md-8">Quản lý nhân sự cấp cao</div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-4 text-muted">Điện thoại:</div>
+                                        <div class="col-md-8">+84 912 345 678</div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-4 text-muted">Vị trí:</div>
+                                        <div class="col-md-8">TP. Hồ Chí Minh</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="iam-card mb-4">
+                                <div class="iam-card-header">
+                                    <h3 class="mb-0">Nhóm người dùng</h3>
+                                </div>
+                                <div class="iam-card-body">
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <span>Quản lý nhân sự</span>
+                                        <button class="btn btn-sm btn-outline-danger">
+                                            <i data-feather="x" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <span>Ban điều hành dự án X</span>
+                                        <button class="btn btn-sm btn-outline-danger">
+                                            <i data-feather="x" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span>Đội sự kiện nội bộ</span>
+                                        <button class="btn btn-sm btn-outline-danger">
+                                            <i data-feather="x" style="width: 1rem; height: 1rem;"></i>
+                                        </button>
+                                    </div>
+                                    <hr>
+                                    <button class="btn btn-sm btn-primary">
+                                        <i data-feather="plus" style="width: 1rem; height: 1rem;"></i> Thêm vào nhóm
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="iam-card mb-4">
+                                <div class="iam-card-header">
+                                    <h3 class="mb-0">Trạng thái tài khoản</h3>
+                                </div>
+                                <div class="iam-card-body">
+                                    <div class="row mb-3">
+                                        <div class="col-md-4 text-muted">Trạng thái:</div>
+                                        <div class="col-md-8">
+                                            <span class="user-status active">Đang hoạt động</span>
+                                        </div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-4 text-muted">Đăng nhập cuối:</div>
+                                        <div class="col-md-8">Hôm nay, 14:32</div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-4 text-muted">Tạo tài khoản:</div>
+                                        <div class="col-md-8">14/03/2024, 09:45</div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-4 text-muted">Cập nhật cuối:</div>
+                                        <div class="col-md-8">Hôm qua, 16:23</div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-4 text-muted">Phương thức xác thực:</div>
+                                        <div class="col-md-8">Mật khẩu + MFA</div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-4 text-muted">Loại MFA:</div>
+                                        <div class="col-md-8">
+                                            <span class="badge bg-primary">WebAuthn</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="iam-card">
+                                <div class="iam-card-header">
+                                    <h3 class="mb-0">Ghi chú người dùng</h3>
+                                </div>
+                                <div class="iam-card-body">
+                                    <textarea class="form-control mb-3" rows="5" placeholder="Thêm ghi chú về người dùng này">Huấn luyện viên nội bộ cho chương trình đào tạo nhân viên mới. Cần phân quyền quản lý tài liệu đào tạo trên nền tảng LMS.</textarea>
+                                    <div class="d-flex justify-content-end">
+                                        <button class="btn btn-primary">Lưu ghi chú</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Activity Tab -->
+                <div class="tab-pane fade" id="activity-tab-pane" role="tabpanel" aria-labelledby="activity-tab" tabindex="0">
+                    <div class="iam-card">
+                        <div class="iam-card-header d-flex justify-content-between align-items-center">
+                            <h3 class="mb-0">Nhật ký hoạt động</h3>
+                            <div class="d-flex align-items-center">
+                                <div class="dropdown me-2">
+                                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        <i data-feather="filter" style="width: 1rem; height: 1rem;"></i> Bộ lọc
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        <li><a class="dropdown-item" href="#">Tất cả hoạt động</a></li>
+                                        <li><a class="dropdown-item" href="#">Đăng nhập</a></li>
+                                        <li><a class="dropdown-item" href="#">Thay đổi mật khẩu</a></li>
+                                        <li><a class="dropdown-item" href="#">Thay đổi hồ sơ</a></li>
+                                        <li><a class="dropdown-item" href="#">Thay đổi quyền</a></li>
+                                    </ul>
+                                </div>
+                                <button class="btn btn-sm btn-outline-secondary">
+                                    <i data-feather="download" style="width: 1rem; height: 1rem;"></i> Xuất
+                                </button>
+                            </div>
+                        </div>
+                        <div class="iam-card-body">
+                            <div class="user-activity-item">
+                                <div class="user-activity-icon">
+                                    <i data-feather="log-in"></i>
+                                </div>
+                                <div class="user-activity-content">
+                                    <strong>Đăng nhập thành công</strong>
+                                    <span>Đăng nhập từ trình duyệt Chrome trên Windows, IP: 113.172.x.x</span>
+                                </div>
+                                <div class="user-activity-time">
+                                    Hôm nay, 14:32
+                                </div>
+                            </div>
+                            <div class="user-activity-item">
+                                <div class="user-activity-icon">
+                                    <i data-feather="file-text"></i>
+                                </div>
+                                <div class="user-activity-content">
+                                    <strong>Tạo báo cáo</strong>
+                                    <span>Đã tạo báo cáo "Phân tích hiệu suất nhân viên Q1/2024"</span>
+                                </div>
+                                <div class="user-activity-time">
+                                    Hôm qua, 16:45
+                                </div>
+                            </div>
+                            <div class="user-activity-item">
+                                <div class="user-activity-icon">
+                                    <i data-feather="users"></i>
+                                </div>
+                                <div class="user-activity-content">
+                                    <strong>Thay đổi nhóm</strong>
+                                    <span>Đã thêm vào nhóm "Ban điều hành dự án X"</span>
+                                </div>
+                                <div class="user-activity-time">
+                                    Hôm qua, 11:20
+                                </div>
+                            </div>
+                            <div class="user-activity-item">
+                                <div class="user-activity-icon">
+                                    <i data-feather="lock"></i>
+                                </div>
+                                <div class="user-activity-content">
+                                    <strong>Thay đổi cài đặt MFA</strong>
+                                    <span>Đã thiết lập xác thực WebAuthn với YubiKey</span>
+                                </div>
+                                <div class="user-activity-time">
+                                    23/05/2024, 10:15
+                                </div>
+                            </div>
+                            <div class="user-activity-item">
+                                <div class="user-activity-icon">
+                                    <i data-feather="log-in"></i>
+                                </div>
+                                <div class="user-activity-content">
+                                    <strong>Đăng nhập thành công</strong>
+                                    <span>Đăng nhập từ trình duyệt Firefox trên macOS, IP: 14.161.x.x</span>
+                                </div>
+                                <div class="user-activity-time">
+                                    22/05/2024, 09:32
+                                </div>
+                            </div>
+                            <div class="user-activity-item">
+                                <div class="user-activity-icon">
+                                    <i data-feather="edit"></i>
+                                </div>
+                                <div class="user-activity-content">
+                                    <strong>Cập nhật hồ sơ</strong>
+                                    <span>Đã cập nhật số điện thoại liên hệ</span>
+                                </div>
+                                <div class="user-activity-time">
+                                    21/05/2024, 15:03
+                                </div>
+                            </div>
+
+                            <nav aria-label="User activity pagination">
+                                <ul class="pagination justify-content-center mt-4">
+                                    <li class="page-item disabled">
+                                        <a class="page-link" href="#" aria-label="Previous">
+                                            <span aria-hidden="true">&laquo;</span>
+                                        </a>
+                                    </li>
+                                    <li class="page-item active"><a class="page-link" href="#">1</a></li>
+                                    <li class="page-item"><a class="page-link" href="#">2</a></li>
+                                    <li class="page-item"><a class="page-link" href="#">3</a></li>
+                                    <li class="page-item">
+                                        <a class="page-link" href="#" aria-label="Next">
+                                            <span aria-hidden="true">&raquo;</span>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </nav>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Permissions Tab -->
+                <div class="tab-pane fade" id="permissions-tab-pane" role="tabpanel" aria-labelledby="permissions-tab" tabindex="0">
+                    <div class="permission-card">
+                        <div class="permission-card-header">
+                            <h3 class="mb-0">Quản lý quyền người dùng</h3>
+                            <button class="btn btn-sm btn-primary">
+                                <i data-feather="save" style="width: 1rem; height: 1rem;"></i> Lưu thay đổi
+                            </button>
+                        </div>
+                        <div class="permission-card-body">
+                            <div class="alert alert-info mb-4">
+                                <i data-feather="info" class="me-2"></i>
+                                Người dùng kế thừa quyền từ vai trò <strong>Quản lý</strong> và các nhóm người dùng <strong>Quản lý nhân sự</strong>, <strong>Ban điều hành dự án X</strong>
+                            </div>
+
+                            <div class="permission-group">
+                                <h4 class="permission-group-title">Quản lý người dùng</h4>
+                                <div class="permission-item">
+                                    <div>
+                                        <div class="permission-item-title">Xem danh sách người dùng</div>
+                                        <div class="permission-item-description">Xem thông tin cơ bản của tất cả người dùng</div>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="permViewUsers" checked>
+                                    </div>
+                                </div>
+                                <div class="permission-item">
+                                    <div>
+                                        <div class="permission-item-title">Tạo người dùng mới</div>
+                                        <div class="permission-item-description">Tạo tài khoản người dùng mới trong hệ thống</div>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="permCreateUsers" checked>
+                                    </div>
+                                </div>
+                                <div class="permission-item">
+                                    <div>
+                                        <div class="permission-item-title">Chỉnh sửa người dùng</div>
+                                        <div class="permission-item-description">Sửa thông tin của người dùng hiện có</div>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="permEditUsers" checked>
+                                    </div>
+                                </div>
+                                <div class="permission-item">
+                                    <div>
+                                        <div class="permission-item-title">Xóa người dùng</div>
+                                        <div class="permission-item-description">Xóa vĩnh viễn tài khoản người dùng</div>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="permDeleteUsers">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="permission-group">
+                                <h4 class="permission-group-title">Quản lý vai trò</h4>
+                                <div class="permission-item">
+                                    <div>
+                                        <div class="permission-item-title">Xem vai trò</div>
+                                        <div class="permission-item-description">Xem danh sách và chi tiết các vai trò</div>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="permViewRoles" checked>
+                                    </div>
+                                </div>
+                                <div class="permission-item">
+                                    <div>
+                                        <div class="permission-item-title">Quản lý vai trò</div>
+                                        <div class="permission-item-description">Tạo, chỉnh sửa và xóa vai trò</div>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="permManageRoles">
+                                    </div>
+                                </div>
+                                <div class="permission-item">
+                                    <div>
+                                        <div class="permission-item-title">Gán vai trò</div>
+                                        <div class="permission-item-description">Gán vai trò cho người dùng</div>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="permAssignRoles" checked>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="permission-group">
+                                <h4 class="permission-group-title">Quản lý hệ thống</h4>
+                                <div class="permission-item">
+                                    <div>
+                                        <div class="permission-item-title">Xem nhật ký hệ thống</div>
+                                        <div class="permission-item-description">Xem các sự kiện và nhật ký hoạt động</div>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="permViewLogs" checked>
+                                    </div>
+                                </div>
+                                <div class="permission-item">
+                                    <div>
+                                        <div class="permission-item-title">Quản lý cấu hình</div>
+                                        <div class="permission-item-description">Thay đổi cài đặt và cấu hình hệ thống</div>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="permManageConfig">
+                                    </div>
+                                </div>
+                                <div class="permission-item">
+                                    <div>
+                                        <div class="permission-item-title">Quản lý tích hợp</div>
+                                        <div class="permission-item-description">Cấu hình và quản lý tích hợp bên thứ ba</div>
+                                    </div>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="permManageIntegrations">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sessions Tab -->
+                <div class="tab-pane fade" id="sessions-tab-pane" role="tabpanel" aria-labelledby="sessions-tab" tabindex="0">
+                    <div class="iam-card mb-4">
+                        <div class="iam-card-header d-flex justify-content-between align-items-center">
+                            <h3 class="mb-0">Phiên đăng nhập hiện tại</h3>
+                            <button class="btn btn-sm btn-danger">
+                                <i data-feather="log-out" style="width: 1rem; height: 1rem;"></i> Đăng xuất tất cả thiết bị khác
+                            </button>
+                        </div>
+                        <div class="iam-card-body">
+                            <div class="device-session">
+                                <div class="device-icon">
+                                    <i data-feather="monitor"></i>
+                                </div>
+                                <div class="device-info">
+                                    <div class="device-name">Chrome trên Windows 11</div>
+                                    <div class="device-meta">
+                                        <div>IP: 113.172.x.x (TP. Hồ Chí Minh, Việt Nam)</div>
+                                        <div>Phiên hiện tại • Đăng nhập lúc: 14:32, hôm nay</div>
+                                    </div>
+                                </div>
+                                <div class="device-status">
+                                    <span class="badge bg-success">Hiện tại</span>
+                                </div>
+                            </div>
+                            <div class="device-session">
+                                <div class="device-icon">
+                                    <i data-feather="smartphone"></i>
+                                </div>
+                                <div class="device-info">
+                                    <div class="device-name">Safari trên iPhone</div>
+                                    <div class="device-meta">
+                                        <div>IP: 27.72.x.x (TP. Hồ Chí Minh, Việt Nam)</div>
+                                        <div>Đăng nhập lúc: 10:15, hôm nay</div>
+                                    </div>
+                                </div>
+                                <div class="device-status">
+                                    <button class="btn btn-sm btn-outline-danger">
+                                        <i data-feather="log-out" style="width: 1rem; height: 1rem;"></i> Đăng xuất
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="iam-card">
+                        <div class="iam-card-header d-flex justify-content-between align-items-center">
+                            <h3 class="mb-0">Lịch sử đăng nhập</h3>
+                            <button class="btn btn-sm btn-outline-secondary">
+                                <i data-feather="download" style="width: 1rem; height: 1rem;"></i> Xuất nhật ký
+                            </button>
+                        </div>
+                        <div class="iam-card-body">
+                            <div class="table-responsive">
+                                <table class="table">
+                                    <thead>
+                                        <tr>
+                                            <th>Thời gian</th>
+                                            <th>Trình duyệt/Thiết bị</th>
+                                            <th>Địa chỉ IP</th>
+                                            <th>Vị trí</th>
+                                            <th>Trạng thái</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>Hôm nay, 14:32</td>
+                                            <td>Chrome trên Windows 11</td>
+                                            <td>113.172.x.x</td>
+                                            <td>TP. Hồ Chí Minh, Việt Nam</td>
+                                            <td><span class="badge bg-success">Thành công</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Hôm nay, 10:15</td>
+                                            <td>Safari trên iPhone</td>
+                                            <td>27.72.x.x</td>
+                                            <td>TP. Hồ Chí Minh, Việt Nam</td>
+                                            <td><span class="badge bg-success">Thành công</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>Hôm qua, 16:45</td>
+                                            <td>Chrome trên Windows 11</td>
+                                            <td>113.172.x.x</td>
+                                            <td>TP. Hồ Chí Minh, Việt Nam</td>
+                                            <td><span class="badge bg-success">Thành công</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>23/05/2024, 08:22</td>
+                                            <td>Firefox trên macOS</td>
+                                            <td>14.161.x.x</td>
+                                            <td>Hà Nội, Việt Nam</td>
+                                            <td><span class="badge bg-danger">Thất bại</span></td>
+                                        </tr>
+                                        <tr>
+                                            <td>22/05/2024, 09:32</td>
+                                            <td>Firefox trên macOS</td>
+                                            <td>14.161.x.x</td>
+                                            <td>Hà Nội, Việt Nam</td>
+                                            <td><span class="badge bg-success">Thành công</span></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Authentication Tab -->
+                <div class="tab-pane fade" id="auth-tab-pane" role="tabpanel" aria-labelledby="auth-tab" tabindex="0">
+                    <div class="row">
+                        <div class="col-md-6 mb-4">
+                            <div class="iam-card">
+                                <div class="iam-card-header d-flex justify-content-between align-items-center">
+                                    <h3 class="mb-0">Cài đặt mật khẩu</h3>
+                                    <button class="btn btn-sm btn-outline-primary" id="changePasswordBtn">
+                                        <i data-feather="edit-2" style="width: 1rem; height: 1rem;"></i> Thay đổi mật khẩu
+                                    </button>
+                                </div>
+                                <div class="iam-card-body">
+                                    <div class="row mb-3">
+                                        <div class="col-md-5 text-muted">Đặt lại mật khẩu cuối:</div>
+                                        <div class="col-md-7">14/03/2024</div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-5 text-muted">Độ mạnh mật khẩu:</div>
+                                        <div class="col-md-7">
+                                            <div class="d-flex align-items-center">
+                                                <div class="progress flex-grow-1" style="height: 6px;">
+                                                    <div class="progress-bar bg-success" role="progressbar" style="width: 85%;" aria-valuenow="85" aria-valuemin="0" aria-valuemax="100"></div>
+                                                </div>
+                                                <span class="ms-2">Mạnh</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-5 text-muted">Hết hạn mật khẩu:</div>
+                                        <div class="col-md-7">14/06/2024 (còn 29 ngày)</div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-5 text-muted">Mật khẩu dùng một lần:</div>
+                                        <div class="col-md-7">
+                                            <button class="btn btn-sm btn-primary" id="generateOTPBtn">
+                                                <i data-feather="key" style="width: 1rem; height: 1rem;"></i> Tạo mật khẩu dùng một lần
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6 mb-4">
+                            <div class="iam-card">
+                                <div class="iam-card-header d-flex justify-content-between align-items-center">
+                                    <h3 class="mb-0">Xác thực đa yếu tố</h3>
+                                    <button class="btn btn-sm btn-outline-primary" id="configureMfaBtn">
+                                        <i data-feather="settings" style="width: 1rem; height: 1rem;"></i> Cấu hình MFA
+                                    </button>
+                                </div>
+                                <div class="iam-card-body">
+                                    <div class="row mb-3">
+                                        <div class="col-md-5 text-muted">Trạng thái:</div>
+                                        <div class="col-md-7">
+                                            <span class="badge bg-success">Đã bật</span>
+                                        </div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-5 text-muted">Phương thức chính:</div>
+                                        <div class="col-md-7">WebAuthn (YubiKey)</div>
+                                    </div>
+                                    <div class="row mb-3">
+                                        <div class="col-md-5 text-muted">Phương thức dự phòng:</div>
+                                        <div class="col-md-7">Mã khôi phục</div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-5 text-muted">Cập nhật cuối:</div>
+                                        <div class="col-md-7">23/05/2024, 10:15</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-12">
+                            <div class="iam-card">
+                                <div class="iam-card-header d-flex justify-content-between align-items-center">
+                                    <h3 class="mb-0">Kết nối với dịch vụ bên ngoài</h3>
+                                    <button class="btn btn-sm btn-outline-primary">
+                                        <i data-feather="plus" style="width: 1rem; height: 1rem;"></i> Thêm kết nối
+                                    </button>
+                                </div>
+                                <div class="iam-card-body">
+                                    <div class="oauth-connection">
+                                        <div class="oauth-icon">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" preserveAspectRatio="xMidYMid" viewBox="0 0 256 262"><path fill="#4285F4" d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622 38.755 30.023 2.685.268c24.659-22.774 38.875-56.282 38.875-96.027"></path><path fill="#34A853" d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055-34.523 0-63.824-22.773-74.269-54.25l-1.531.13-40.298 31.187-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1"></path><path fill="#FBBC05" d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82 0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602l42.356-32.782"></path><path fill="#EB4335" d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0 79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251"></path></svg>
+                                        </div>
+                                        <div class="oauth-info">
+                                            <div class="oauth-name">Google</div>
+                                            <div class="oauth-meta">Kết nối từ 14/03/2024 • huong.tran@gmail.com</div>
+                                        </div>
+                                        <button class="btn btn-sm btn-outline-danger">
+                                            <i data-feather="unlink" style="width: 1rem; height: 1rem;"></i> Ngắt kết nối
+                                        </button>
+                                    </div>
+                                    <div class="oauth-connection">
+                                        <div class="oauth-icon">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="currentColor" class="text-dark"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 0C5.37 0 0 5.37 0 12C0 17.31 3.435 21.795 8.205 23.385C8.805 23.49 9.03 23.13 9.03 22.815C9.03 22.53 9.015 21.585 9.015 20.58C6 21.135 5.22 19.845 4.98 19.17C4.845 18.825 4.26 17.76 3.75 17.475C3.33 17.25 2.73 16.695 3.735 16.68C4.68 16.665 5.355 17.55 5.58 17.91C6.66 19.725 8.385 19.215 9.075 18.9C9.18 18.12 9.495 17.595 9.84 17.295C7.17 16.995 4.38 15.96 4.38 11.37C4.38 10.065 4.845 8.985 5.61 8.145C5.49 7.845 5.07 6.615 5.73 4.965C5.73 4.965 6.735 4.65 9.03 6.195C9.99 5.925 11.01 5.79 12.03 5.79C13.05 5.79 14.07 5.925 15.03 6.195C17.325 4.635 18.33 4.965 18.33 4.965C18.99 6.615 18.57 7.845 18.45 8.145C19.215 8.985 19.68 10.05 19.68 11.37C19.68 15.975 16.875 16.995 14.205 17.295C14.64 17.67 15.015 18.39 15.015 19.515C15.015 21.12 15 22.41 15 22.815C15 23.13 15.225 23.505 15.825 23.385C18.2072 22.5807 20.2772 21.0497 21.7437 19.0074C23.2101 16.965 23.9993 14.5143 24 12C24 5.37 18.63 0 12 0Z"></path></svg>
+                                        </div>
+                                        <div class="oauth-info">
+                                            <div class="oauth-name">GitHub</div>
+                                            <div class="oauth-meta">Kết nối từ 15/04/2024 • huong-tran</div>
+                                        </div>
+                                        <button class="btn btn-sm btn-outline-danger">
+                                            <i data-feather="unlink" style="width: 1rem; height: 1rem;"></i> Ngắt kết nối
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1" aria-labelledby="addUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addUserModalLabel">Thêm người dùng mới</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <ul class="nav nav-tabs mb-4" id="addUserTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="single-user-tab" data-bs-toggle="tab" data-bs-target="#single-user-tab-pane" type="button" role="tab" aria-controls="single-user-tab-pane" aria-selected="true">Người dùng đơn lẻ</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="bulk-users-tab" data-bs-toggle="tab" data-bs-target="#bulk-users-tab-pane" type="button" role="tab" aria-controls="bulk-users-tab-pane" aria-selected="false">Nhập nhiều người dùng</button>
+                    </li>
+                </ul>
+                
+                <div class="tab-content" id="addUserTabContent">
+                    <!-- Single User Tab -->
+                    <div class="tab-pane fade show active" id="single-user-tab-pane" role="tabpanel" aria-labelledby="single-user-tab" tabindex="0">
+                        <form id="addUserForm">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="firstName" class="form-label">Họ</label>
+                                    <input type="text" class="form-control" id="firstName" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="lastName" class="form-label">Tên</label>
+                                    <input type="text" class="form-control" id="lastName" required>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="email" class="form-label">Địa chỉ email</label>
+                                <input type="email" class="form-control" id="email" required>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="department" class="form-label">Phòng ban</label>
+                                    <select class="form-select" id="department">
+                                        <option value="">Chọn phòng ban</option>
+                                        <option value="it">CNTT</option>
+                                        <option value="hr">Nhân sự</option>
+                                        <option value="finance">Tài chính</option>
+                                        <option value="marketing">Marketing</option>
+                                        <option value="operations">Vận hành</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="jobTitle" class="form-label">Chức vụ</label>
+                                    <input type="text" class="form-control" id="jobTitle">
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="role" class="form-label">Vai trò</label>
+                                    <select class="form-select" id="role" required>
+                                        <option value="">Chọn vai trò</option>
+                                        <option value="admin">Quản trị viên</option>
+                                        <option value="user">Người dùng</option>
+                                        <option value="manager">Quản lý</option>
+                                        <option value="guest">Khách</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="location" class="form-label">Vị trí</label>
+                                    <select class="form-select" id="location">
+                                        <option value="">Chọn vị trí</option>
+                                        <option value="hcm">TP. Hồ Chí Minh</option>
+                                        <option value="hanoi">Hà Nội</option>
+                                        <option value="danang">Đà Nẵng</option>
+                                        <option value="remote">Từ xa</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="phone" class="form-label">Số điện thoại</label>
+                                <input type="tel" class="form-control" id="phone">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label d-block">Tùy chọn tạo tài khoản</label>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="accountCreationOption" id="sendInvitation" value="invitation" checked>
+                                    <label class="form-check-label" for="sendInvitation">Gửi lời mời</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="accountCreationOption" id="setPassword" value="password">
+                                    <label class="form-check-label" for="setPassword">Đặt mật khẩu</label>
+                                </div>
+                            </div>
+                            <div id="passwordSection" class="d-none">
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label for="password" class="form-label">Mật khẩu</label>
+                                        <div class="input-group">
+                                            <input type="password" class="form-control" id="password">
+                                            <button class="btn btn-outline-secondary" type="button" id="togglePassword">
+                                                <i data-feather="eye"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label for="confirmPassword" class="form-label">Xác nhận mật khẩu</label>
+                                        <input type="password" class="form-control" id="confirmPassword">
+                                    </div>
+                                </div>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" id="requirePasswordChange" checked>
+                                    <label class="form-check-label" for="requirePasswordChange">
+                                        Yêu cầu đổi mật khẩu khi đăng nhập đầu tiên
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="requireMfa">
+                                <label class="form-check-label" for="requireMfa">
+                                    Yêu cầu thiết lập xác thực đa yếu tố (MFA)
+                                </label>
+                            </div>
+                        </form>
+                    </div>
+                    
+                    <!-- Bulk Users Tab -->
+                    <div class="tab-pane fade" id="bulk-users-tab-pane" role="tabpanel" aria-labelledby="bulk-users-tab" tabindex="0">
+                        <div class="alert alert-info">
+                            <i data-feather="info" class="me-2"></i>
+                            Tải lên tệp CSV với danh sách người dùng. Tải <a href="#" class="alert-link">mẫu CSV tại đây</a>.
+                        </div>
+                        <div class="mb-3">
+                            <label for="csvFile" class="form-label">Tệp CSV</label>
+                            <input class="form-control" type="file" id="csvFile" accept=".csv">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Tùy chọn nhập</label>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="skipHeader" checked>
+                                <label class="form-check-label" for="skipHeader">
+                                    Bỏ qua dòng đầu tiên (tiêu đề)
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="sendInvitations" checked>
+                                <label class="form-check-label" for="sendInvitations">
+                                    Gửi lời mời đến tất cả người dùng
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="updateExisting">
+                                <label class="form-check-label" for="updateExisting">
+                                    Cập nhật người dùng đã tồn tại
+                                </label>
+                            </div>
+                        </div>
+                        <div class="mb-4">
+                            <label for="defaultRole" class="form-label">Vai trò mặc định (nếu không được chỉ định trong CSV)</label>
+                            <select class="form-select" id="defaultRole">
+                                <option value="user">Người dùng</option>
+                                <option value="admin">Quản trị viên</option>
+                                <option value="manager">Quản lý</option>
+                                <option value="guest">Khách</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-primary" id="saveUserBtn">Thêm người dùng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteConfirmModalLabel">Xác nhận xóa</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Bạn có chắc chắn muốn xóa người dùng <span id="deleteUserName" class="fw-bold">Trần Thị Hương</span>?</p>
+                <p class="text-danger">Hành động này không thể hoàn tác. Tất cả dữ liệu liên quan đến người dùng này sẽ bị xóa vĩnh viễn.</p>
+                <div class="form-check mt-3">
+                    <input class="form-check-input" type="checkbox" id="confirmDelete" required>
+                    <label class="form-check-label" for="confirmDelete">
+                        Tôi hiểu rằng hành động này không thể hoàn tác
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteBtn" disabled>Xóa người dùng</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Change Password Modal -->
+<div class="modal fade" id="changePasswordModal" tabindex="-1" aria-labelledby="changePasswordModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="changePasswordModalLabel">Thay đổi mật khẩu</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="changePasswordForm">
+                    <div class="mb-3">
+                        <label for="newPassword" class="form-label">Mật khẩu mới</label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="newPassword" required>
+                            <button class="btn btn-outline-secondary" type="button" id="toggleNewPassword">
+                                <i data-feather="eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="confirmNewPassword" class="form-label">Xác nhận mật khẩu</label>
+                        <input type="password" class="form-control" id="confirmNewPassword" required>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="passwordChangeRequired" checked>
+                        <label class="form-check-label" for="passwordChangeRequired">
+                            Yêu cầu đổi mật khẩu khi đăng nhập kế tiếp
+                        </label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                <button type="button" class="btn btn-primary" id="savePasswordBtn">Lưu mật khẩu</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize Feather icons
+        feather.replace();
+        
+        // Toggle advanced search panel
+        const toggleAdvancedSearch = document.getElementById('toggleAdvancedSearch');
+        const toggleAdvancedFiltersLink = document.getElementById('toggleAdvancedFiltersLink');
+        const advancedFiltersPanel = document.getElementById('advancedFiltersPanel');
+        const showFiltersText = document.querySelector('.show-filters-text');
+        const hideFiltersText = document.querySelector('.hide-filters-text');
+        
+        function toggleAdvancedFilters() {
+            if (advancedFiltersPanel.style.display === 'none' || !advancedFiltersPanel.style.display) {
+                advancedFiltersPanel.style.display = 'block';
+                showFiltersText.style.display = 'none';
+                hideFiltersText.style.display = 'inline';
+            } else {
+                advancedFiltersPanel.style.display = 'none';
+                showFiltersText.style.display = 'inline';
+                hideFiltersText.style.display = 'none';
+            }
+        }
+        
+        toggleAdvancedSearch.addEventListener('click', toggleAdvancedFilters);
+        toggleAdvancedFiltersLink.addEventListener('click', function(e) {
+            e.preventDefault();
+            toggleAdvancedFilters();
+        });
+        
+        // Apply filters
+        document.getElementById('applyAdvancedFilters').addEventListener('click', function() {
+            const filterTags = document.getElementById('filterTags');
+            filterTags.innerHTML = '';
+            
+            // Add department filter tag if selected
+            const departmentFilter = document.getElementById('departmentFilter');
+            if (departmentFilter.value) {
+                const departmentText = departmentFilter.options[departmentFilter.selectedIndex].text;
+                addFilterTag(filterTags, 'Phòng ban: ' + departmentText);
+            }
+            
+            // Add location filter tag if selected
+            const locationFilter = document.getElementById('locationFilter');
+            if (locationFilter.value) {
+                const locationText = locationFilter.options[locationFilter.selectedIndex].text;
+                addFilterTag(filterTags, 'Vị trí: ' + locationText);
+            }
+            
+            // Add MFA filter tag if selected
+            const mfaFilter = document.getElementById('mfaFilter');
+            if (mfaFilter.value) {
+                const mfaText = mfaFilter.options[mfaFilter.selectedIndex].text;
+                addFilterTag(filterTags, 'MFA: ' + mfaText);
+            }
+            
+            // Close the advanced filters panel
+            toggleAdvancedFilters();
+        });
+        
+        function addFilterTag(container, text) {
+            const tag = document.createElement('div');
+            tag.className = 'filter-tag';
+            tag.innerHTML = text + '<span class="filter-tag-remove" onclick="this.parentElement.remove()"><i data-feather="x" style="width: 0.75rem; height: 0.75rem;"></i></span>';
+            container.appendChild(tag);
+            feather.replace();
+        }
+        
+        // Reset filters
+        document.getElementById('resetAdvancedFilters').addEventListener('click', function() {
+            document.getElementById('departmentFilter').value = '';
+            document.getElementById('locationFilter').value = '';
+            document.getElementById('mfaFilter').value = '';
+            document.getElementById('createdDateFilter').value = '';
+            document.getElementById('lastLoginFilter').value = '';
+            document.getElementById('authMethodFilter').value = '';
+        });
+        
+        // Handle bulk selection
+        const selectAllCheckbox = document.getElementById('selectAllUsers');
+        const userCheckboxes = document.querySelectorAll('.user-select-checkbox');
+        const batchActionBar = document.getElementById('batchActionBar');
+        const selectedCountElement = document.getElementById('selectedCount');
+        
+        selectAllCheckbox.addEventListener('change', function() {
+            const isChecked = this.checked;
+            userCheckboxes.forEach(checkbox => {
+                checkbox.checked = isChecked;
+            });
+            updateBatchActionBar();
+        });
+        
+        userCheckboxes.forEach(checkbox => {
+            checkbox.addEventListener('change', function() {
+                updateBatchActionBar();
+                
+                // Update "select all" checkbox state
+                let allChecked = true;
+                userCheckboxes.forEach(cb => {
+                    if (!cb.checked) allChecked = false;
+                });
+                selectAllCheckbox.checked = allChecked;
+            });
+        });
+        
+        function updateBatchActionBar() {
+            let selectedCount = 0;
+            userCheckboxes.forEach(checkbox => {
+                if (checkbox.checked) selectedCount++;
+            });
+            
+            selectedCountElement.textContent = selectedCount;
+            
+            if (selectedCount > 0) {
+                batchActionBar.style.display = 'flex';
+            } else {
+                batchActionBar.style.display = 'none';
+            }
+        }
+        
+        // Cancel selection
+        document.getElementById('cancelSelection').addEventListener('click', function() {
+            selectAllCheckbox.checked = false;
+            userCheckboxes.forEach(checkbox => {
+                checkbox.checked = false;
+            });
+            batchActionBar.style.display = 'none';
+        });
+        
+        // View user details
+        const viewUserButtons = document.querySelectorAll('button[data-action="view"]');
+        const userList = document.getElementById('userList');
+        const userDetail = document.getElementById('userDetail');
+        const userDetailContent = document.getElementById('userDetailContent');
+        const userDetailSpinner = document.getElementById('userDetailSpinner');
+        const backToUserListButton = document.getElementById('backToUserList');
+        
+        viewUserButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                const userId = this.getAttribute('data-user-id');
+                
+                // Hide user list, show detail view with loading spinner
+                userList.style.display = 'none';
+                userDetail.style.display = 'block';
+                userDetailContent.style.display = 'none';
+                userDetailSpinner.style.display = 'flex';
+                
+                // Simulate loading user details
+                setTimeout(() => {
+                    userDetailSpinner.style.display = 'none';
+                    userDetailContent.style.display = 'block';
+                    
+                    // In a real application, we would fetch user data from the server
+                    // For now, we just display the mock data
+                }, 800);
+            });
+        });
+        
+        // Back to user list
+        backToUserListButton.addEventListener('click', function() {
+            userDetail.style.display = 'none';
+            userList.style.display = 'block';
+        });
+        
+        // Handle account creation options in add user modal
+        const accountCreationOptions = document.querySelectorAll('input[name="accountCreationOption"]');
+        const passwordSection = document.getElementById('passwordSection');
+        
+        accountCreationOptions.forEach(option => {
+            option.addEventListener('change', function() {
+                if (this.value === 'password') {
+                    passwordSection.classList.remove('d-none');
+                } else {
+                    passwordSection.classList.add('d-none');
+                }
+            });
+        });
+        
+        // Toggle password visibility
+        const togglePassword = document.getElementById('togglePassword');
+        const passwordField = document.getElementById('password');
+        
+        togglePassword.addEventListener('click', function() {
+            const type = passwordField.getAttribute('type') === 'password' ? 'text' : 'password';
+            passwordField.setAttribute('type', type);
+            // Toggle eye icon
+            const eyeIcon = this.querySelector('svg');
+            if (type === 'text') {
+                eyeIcon.setAttribute('data-feather', 'eye-off');
+            } else {
+                eyeIcon.setAttribute('data-feather', 'eye');
+            }
+            feather.replace();
+        });
+        
+        // Enable/disable delete button based on confirmation checkbox
+        const confirmDeleteCheckbox = document.getElementById('confirmDelete');
+        const confirmDeleteButton = document.getElementById('confirmDeleteBtn');
+        
+        confirmDeleteCheckbox.addEventListener('change', function() {
+            confirmDeleteButton.disabled = !this.checked;
+        });
+        
+        // Show delete confirmation when delete button is clicked
+        const deleteButtons = document.querySelectorAll('a[data-action="delete"]');
+        const deleteConfirmModal = new bootstrap.Modal(document.getElementById('deleteConfirmModal'));
+        const deleteUserNameElement = document.getElementById('deleteUserName');
+        
+        deleteButtons.forEach(button => {
+            button.addEventListener('click', function(e) {
+                e.preventDefault();
+                const userId = this.getAttribute('data-user-id');
+                
+                // Find the user's name
+                const userRow = this.closest('tr');
+                const userName = userRow.querySelector('.d-flex > div > div:first-child').textContent.trim();
+                
+                deleteUserNameElement.textContent = userName;
+                deleteConfirmModal.show();
+            });
+        });
+        
+        // Handle delete user confirmation
+        document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+            // In a real app, we would send an API request to delete the user
+            // For demonstration purposes, we'll just close the modal
+            deleteConfirmModal.hide();
+            
+            // Show success message
+            alert('Người dùng đã được xóa thành công');
+            
+            // Reset the confirmation checkbox
+            confirmDeleteCheckbox.checked = false;
+            confirmDeleteButton.disabled = true;
+        });
+        
+        // Handle save user in add modal
+        document.getElementById('saveUserBtn').addEventListener('click', function() {
+            const activeTab = document.querySelector('#addUserTabs .nav-link.active');
+            
+            if (activeTab.id === 'single-user-tab') {
+                // Validate the form
+                const addUserForm = document.getElementById('addUserForm');
+                if (!addUserForm.checkValidity()) {
+                    // Trigger form validation
+                    addUserForm.reportValidity();
+                    return;
+                }
+                
+                // In a real application, we would submit the form data to the server
+                // For now, we'll just show an alert
+                alert('Đã thêm người dùng mới thành công!');
+                
+                // Close the modal
+                const addUserModal = bootstrap.Modal.getInstance(document.getElementById('addUserModal'));
+                addUserModal.hide();
+                
+                // Reset the form
+                addUserForm.reset();
+                passwordSection.classList.add('d-none');
+                
+            } else {
+                // Handle bulk user import
+                const csvFile = document.getElementById('csvFile').value;
+                if (!csvFile) {
+                    alert('Vui lòng chọn tệp CSV để nhập');
+                    return;
+                }
+                
+                // In a real application, we would process the CSV file
+                // For now, we'll just show an alert
+                alert('Đang xử lý nhập nhiều người dùng. Bạn sẽ nhận được email khi quá trình hoàn tất.');
+                
+                // Close the modal
+                const addUserModal = bootstrap.Modal.getInstance(document.getElementById('addUserModal'));
+                addUserModal.hide();
+            }
+        });
+        
+        // Show change password modal
+        document.getElementById('changePasswordBtn').addEventListener('click', function() {
+            const changePasswordModal = new bootstrap.Modal(document.getElementById('changePasswordModal'));
+            changePasswordModal.show();
+        });
+        
+        // Toggle new password visibility
+        const toggleNewPassword = document.getElementById('toggleNewPassword');
+        const newPasswordField = document.getElementById('newPassword');
+        
+        toggleNewPassword.addEventListener('click', function() {
+            const type = newPasswordField.getAttribute('type') === 'password' ? 'text' : 'password';
+            newPasswordField.setAttribute('type', type);
+            // Toggle eye icon
+            const eyeIcon = this.querySelector('svg');
+            if (type === 'text') {
+                eyeIcon.setAttribute('data-feather', 'eye-off');
+            } else {
+                eyeIcon.setAttribute('data-feather', 'eye');
+            }
+            feather.replace();
+        });
+        
+        // Handle save password
+        document.getElementById('savePasswordBtn').addEventListener('click', function() {
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmNewPassword = document.getElementById('confirmNewPassword').value;
+            
+            if (!newPassword) {
+                alert('Vui lòng nhập mật khẩu mới');
+                return;
+            }
+            
+            if (newPassword !== confirmNewPassword) {
+                alert('Mật khẩu xác nhận không khớp');
+                return;
+            }
+            
+            // In a real application, we would submit the password change to the server
+            // For now, we'll just show an alert
+            alert('Đã thay đổi mật khẩu thành công!');
+            
+            // Close the modal
+            const changePasswordModal = bootstrap.Modal.getInstance(document.getElementById('changePasswordModal'));
+            changePasswordModal.hide();
+            
+            // Reset the form
+            document.getElementById('changePasswordForm').reset();
+        });
+    });
+</script>
+{% endblock %}
