@@ -1,133 +1,97 @@
-# Hệ thống Quản trị Người dùng (User Management System)
+# IAM System
 
-Hệ thống quản trị người dùng xây dựng bằng Go theo kiến trúc microservice/modular, hỗ trợ nhiều cơ chế xác thực và quản lý người dùng mạnh mẽ.
+Hệ thống quản lý danh tính và quyền truy cập (IAM) với backend Go và frontend React.
+
+## Cấu trúc dự án
+
+Dự án được chia thành hai phần chính:
+
+### Backend (Go)
+
+Backend được xây dựng với ngôn ngữ Go, sử dụng kiến trúc Clean Architecture:
+
+```
+backend/
+├── api/            # API layer - HTTP handlers, middleware, routing
+├── cmd/            # Command line applications
+├── domain/         # Business domain (entities, repository interfaces, use cases) 
+├── infrastructure/ # Implementation details (database, auth providers, etc.)
+└── pkg/            # Shared utilities and helpers
+```
+
+### Frontend (React + TypeScript)
+
+Frontend được xây dựng với React và TypeScript:
+
+```
+frontend/
+├── public/         # Static assets
+└── src/            # Application source code
+    ├── components/ # Reusable React components
+    ├── pages/      # Page components
+    ├── services/   # API client and other services
+    └── utils/      # Helper functions and utilities
+```
 
 ## Tính năng
 
-- **Xác thực đa dạng**:
-  - Xác thực cơ bản với username/password
-  - Hỗ trợ LDAP
-  - Hỗ trợ SAML 2.0
-  - Hỗ trợ OAuth 2.0/OpenID Connect
-  - Hỗ trợ xác thực nhiều yếu tố (MFA)
+- Xác thực đa phương thức: JWT, SAML 2.0, OAuth 2.0/OpenID Connect, LDAP
+- Xác thực đa yếu tố (MFA): TOTP, WebAuthn, và các phương thức khác
+- Quản lý người dùng và phân quyền
+- Quản lý vai trò (RBAC)
+- Theo dõi hoạt động và ghi nhật ký kiểm toán
+- RESTful API đầy đủ
+- Giao diện người dùng hiện đại và thân thiện
 
-- **Xác thực nhiều yếu tố (MFA)**:
-  - TOTP (Time-based One-Time Password)
-  - WebAuthn (FIDO2) cho xác thực sinh trắc học và bảo mật phần cứng
-  - Hỗ trợ đăng ký và quản lý nhiều thiết bị
+## Công nghệ sử dụng
 
-- **Quản lý người dùng**:
-  - Tạo, đọc, cập nhật, xóa người dùng
-  - Quản lý vai trò và quyền hạn
-  - Phân quyền chi tiết (RBAC)
-  - Theo dõi hoạt động người dùng (audit logs)
+### Backend
+- Go (Golang)
+- Clean Architecture
+- PostgreSQL (cơ sở dữ liệu)
+- Redis (quản lý phiên và cache)
+- JWT cho xác thực
+- Các thư viện cho SAML, OAuth, LDAP
 
-- **Bảo mật mạnh mẽ**:
-  - JWT cho truy cập API an toàn
-  - Refresh token rotations
-  - Mã hóa mật khẩu với bcrypt
-  - Bảo vệ chống tấn công CSRF và session hijacking
-  - Hỗ trợ rate limiting
+### Frontend
+- React + TypeScript
+- React Router cho điều hướng
+- Bootstrap cho UI
+- Axios cho HTTP client
+- React Feather cho icons
+- CSS modules cho styling
 
-- **API RESTful**:
-  - API rõ ràng và tài liệu đầy đủ
-  - Chuẩn hóa lỗi và response
-  - Hỗ trợ phân trang và lọc dữ liệu
+## Cài đặt và chạy
 
-## Kiến trúc
+### Backend
 
-Hệ thống được xây dựng theo kiến trúc Clean Architecture, tách biệt rõ ràng giữa:
-
-1. **Domain Layer**: Các business entities và use cases
-2. **Infrastructure Layer**: Triển khai các giao diện từ domain layer
-3. **API Layer**: REST API endpoints và handlers
-4. **Presentation Layer**: Các handlers và middleware cho HTTP
-
-### Cấu trúc thư mục
-
-```
-/
-├── cmd/                       # Entry points cho các service
-│   └── app/                   # Main application
-├── domain/                    # Domain layer
-│   ├── entity/                # Business entities
-│   ├── repository/            # Repository interfaces
-│   └── usecase/               # Business use cases
-├── infrastructure/            # Infrastructure layer
-│   ├── auth/                  # Authentication implementations
-│   │   └── mfa/               # Multi-factor authentication
-│   ├── persistence/           # Database implementations
-│   └── session/               # Session management
-├── api/                       # API layer
-│   ├── handler/               # Request handlers
-│   ├── middleware/            # HTTP middlewares
-│   └── router/                # HTTP routes
-├── pkg/                       # Shared packages
-│   └── util/                  # Utility functions
-```
-
-## Cài đặt và Chạy
-
-### Yêu cầu
-
-- Go 1.22+
-- PostgreSQL
-- Redis (cho session management)
-
-### Cài đặt
-
-1. Clone repository
 ```bash
-git clone https://github.com/yourusername/user-management-system.git
-cd user-management-system
-```
-
-2. Cài đặt dependencies
-```bash
-go mod download
-```
-
-3. Thiết lập biến môi trường
-```bash
-export DATABASE_URL=postgresql://user:password@localhost:5432/usermanagement
-export REDIS_URL=redis://localhost:6379
-```
-
-4. Chạy migrations
-```bash
-go run cmd/migrator/main.go
-```
-
-5. Chạy ứng dụng
-```bash
+cd backend
+go mod tidy
 go run cmd/app/main.go
 ```
 
-## Tài liệu API
+### Frontend
 
-API được tài liệu hóa đầy đủ và có thể truy cập sau khi chạy ứng dụng tại:
-
-```
-http://localhost:8080/api/docs
-```
-
-## Triển khai trong sản xuất
-
-### Cài đặt Docker
-
-1. Build Docker image
 ```bash
-docker build -t user-management-system .
+cd frontend
+npm install
+npm start
 ```
 
-2. Chạy container
-```bash
-docker run -p 8080:8080 \
-  -e DATABASE_URL=postgresql://user:password@db:5432/usermanagement \
-  -e REDIS_URL=redis://redis:6379 \
-  user-management-system
-```
+## API Endpoints
 
-### Kubernetes
+API được tổ chức theo cấu trúc RESTful:
 
-Mẫu cấu hình Kubernetes có sẵn trong thư mục `deployments/kubernetes/`.
+- `/api/v1/auth` - Endpoints xác thực
+- `/api/v1/users` - Quản lý người dùng
+- `/api/v1/roles` - Quản lý vai trò
+- `/api/v1/permissions` - Quản lý quyền
+
+## Tích hợp với các hệ thống khác
+
+Xem tài liệu về kịch bản tích hợp IAM với các ứng dụng khác:
+- OAuth 2.0/OpenID Connect
+- SAML 2.0
+- Webhooks cho đồng bộ dữ liệu người dùng
+- Xử lý ngoại lệ và dự phòng
