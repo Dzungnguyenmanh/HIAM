@@ -1,0 +1,921 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<title>Đăng nhập - Hệ thống IAM</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/iam-ui.css') }}">
+<style>
+    .auth-card {
+        max-width: 460px;
+        margin: 3rem auto;
+        border-radius: 1rem;
+        overflow: hidden;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    }
+    
+    .auth-card .card-header {
+        background-color: transparent;
+        border-bottom: none;
+        padding: 2rem 2rem 0;
+    }
+    
+    .auth-card .card-body {
+        padding: 2rem;
+    }
+    
+    .auth-card .card-footer {
+        background-color: transparent;
+        border-top: none;
+        padding: 0 2rem 2rem;
+    }
+    
+    .login-logo {
+        display: flex;
+        justify-content: center;
+        margin-bottom: 1.5rem;
+    }
+    
+    .login-logo img {
+        width: 80px;
+        height: 80px;
+    }
+    
+    .login-brand {
+        text-align: center;
+        margin-bottom: 2rem;
+    }
+    
+    .login-brand h1 {
+        font-weight: 700;
+        font-size: 1.75rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .login-brand p {
+        color: var(--bs-gray-600);
+    }
+    
+    .form-floating {
+        margin-bottom: 1.25rem;
+    }
+    
+    .form-floating > .form-control,
+    .form-floating > .form-select {
+        padding: 1.25rem 0.75rem;
+        height: calc(3.5rem + 2px);
+    }
+    
+    .form-floating > label {
+        padding: 1.25rem 0.75rem;
+    }
+    
+    .social-buttons {
+        margin-top: 1.5rem;
+    }
+    
+    .social-button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.75rem;
+        border-radius: 0.5rem;
+        margin-bottom: 1rem;
+        transition: all 0.15s ease-in-out;
+        border: 1px solid var(--bs-gray-300);
+        background-color: var(--bs-white);
+        color: var(--bs-gray-900);
+        text-decoration: none;
+    }
+    
+    [data-bs-theme="dark"] .social-button {
+        background-color: var(--bs-gray-800);
+        border-color: var(--bs-gray-700);
+        color: var(--bs-gray-200);
+    }
+    
+    .social-button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+    }
+    
+    .social-button .icon {
+        width: 24px;
+        height: 24px;
+        margin-right: 0.75rem;
+    }
+    
+    .social-button.google {
+        color: #EA4335;
+    }
+    
+    .social-button.facebook {
+        color: #1877F2;
+    }
+    
+    .social-button.github {
+        color: #333;
+    }
+    
+    [data-bs-theme="dark"] .social-button.github {
+        color: #fff;
+    }
+    
+    .social-button.saml {
+        color: #FF9800;
+    }
+    
+    .login-footer {
+        text-align: center;
+        margin-top: 2rem;
+        color: var(--bs-gray-600);
+        font-size: 0.875rem;
+    }
+    
+    .auth-background {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: -1;
+        background-color: var(--bs-gray-100);
+        background-image: radial-gradient(var(--bs-gray-300) 1px, transparent 1px);
+        background-size: 20px 20px;
+    }
+    
+    [data-bs-theme="dark"] .auth-background {
+        background-color: var(--bs-gray-900);
+        background-image: radial-gradient(var(--bs-gray-800) 1px, transparent 1px);
+    }
+    
+    .tab-content {
+        padding-top: 1.5rem;
+    }
+    
+    .form-check-input:checked {
+        background-color: var(--bs-primary);
+        border-color: var(--bs-primary);
+    }
+    
+    .auth-divider {
+        display: flex;
+        align-items: center;
+        text-align: center;
+        margin: 1.5rem 0;
+        color: var(--bs-gray-600);
+    }
+    
+    .auth-divider::before,
+    .auth-divider::after {
+        content: '';
+        flex: 1;
+        border-bottom: 1px solid var(--bs-gray-300);
+    }
+    
+    [data-bs-theme="dark"] .auth-divider::before,
+    [data-bs-theme="dark"] .auth-divider::after {
+        border-bottom-color: var(--bs-gray-700);
+    }
+    
+    .auth-divider::before {
+        margin-right: 1rem;
+    }
+    
+    .auth-divider::after {
+        margin-left: 1rem;
+    }
+    
+    .password-toggle {
+        cursor: pointer;
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--bs-gray-600);
+        z-index: 10;
+    }
+    
+    /* MFA Challenge Specific Styles */
+    .mfa-methods-list .form-check {
+        padding: 1rem;
+        border: 1px solid var(--bs-gray-300);
+        border-radius: 0.5rem;
+        margin-bottom: 1rem;
+        transition: all 0.15s ease-in-out;
+    }
+    
+    [data-bs-theme="dark"] .mfa-methods-list .form-check {
+        border-color: var(--bs-gray-700);
+    }
+    
+    .mfa-methods-list .form-check:hover {
+        border-color: var(--bs-primary);
+        background-color: rgba(13, 110, 253, 0.05);
+    }
+    
+    [data-bs-theme="dark"] .mfa-methods-list .form-check:hover {
+        background-color: rgba(13, 110, 253, 0.1);
+    }
+    
+    .mfa-methods-list .form-check-input:checked ~ .form-check-label {
+        color: var(--bs-primary);
+    }
+    
+    .mfa-methods-list .form-check .icon {
+        width: 2rem;
+        height: 2rem;
+        margin-right: 1rem;
+    }
+    
+    .mfa-code-inputs {
+        display: flex;
+        justify-content: center;
+        gap: 0.5rem;
+    }
+    
+    .mfa-code-inputs input {
+        width: 3rem;
+        height: 3.5rem;
+        font-size: 1.5rem;
+        text-align: center;
+        border-radius: 0.5rem;
+    }
+    
+    @media (max-width: 576px) {
+        .auth-card {
+            margin: 1rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="auth-background"></div>
+
+<div class="auth-card card">
+    <div class="card-header">
+        <div class="login-logo">
+            <img src="{{ url_for('static', filename='img/logo-shield.svg') }}" alt="Logo" onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IiMwZDZlZmQiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1zaGllbGQtY2hlY2siPjxwYXRoIGQ9Ik0yMCA5Ljc4QTkgOSAwIDAgMSAxMiAxN2E5IDkgMCAwIDEtOC0xMS4yMloiLz48cGF0aCBkPSJNMTIgMWwyIDFhMTAgMTAgMCAwIDAgOCA1IDEwIDEwIDAgMCAxLTggMTAgMTAgMTAgMCAwIDEtOC0xMEExMCAxMCAwIDAgMCAxMiAyeiIvPjxwYXRoIGQ9Im05IDE2IDIgMiA0LTQiLz48L3N2Zz4=';">
+        </div>
+        <div class="login-brand">
+            <h1>IAM System</h1>
+            <p>Đăng nhập để quản lý tài khoản của bạn</p>
+        </div>
+    </div>
+    <div class="card-body">
+        <!-- Authentication Tabs -->
+        <ul class="nav nav-tabs nav-fill" id="authTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="login-tab" data-bs-toggle="tab" data-bs-target="#login-pane" type="button" role="tab" aria-controls="login-pane" aria-selected="true">Đăng Nhập</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="register-tab" data-bs-toggle="tab" data-bs-target="#register-pane" type="button" role="tab" aria-controls="register-pane" aria-selected="false">Đăng Ký</button>
+            </li>
+        </ul>
+        
+        <div class="tab-content" id="authTabsContent">
+            <!-- Login Tab -->
+            <div class="tab-pane fade show active" id="login-pane" role="tabpanel" aria-labelledby="login-tab" tabindex="0">
+                <div id="login-alert" class="alert alert-danger" style="display: none;"></div>
+                
+                <form id="login-form">
+                    <div class="form-floating">
+                        <input type="email" class="form-control" id="loginEmail" placeholder="name@example.com" required>
+                        <label for="loginEmail">Email</label>
+                    </div>
+                    
+                    <div class="form-floating position-relative">
+                        <input type="password" class="form-control" id="loginPassword" placeholder="Password" required>
+                        <label for="loginPassword">Mật khẩu</label>
+                        <span class="password-toggle" id="loginPasswordToggle">
+                            <i data-feather="eye" id="loginPasswordShow"></i>
+                            <i data-feather="eye-off" id="loginPasswordHide" style="display: none;"></i>
+                        </span>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="rememberMe">
+                            <label class="form-check-label" for="rememberMe">
+                                Ghi nhớ đăng nhập
+                            </label>
+                        </div>
+                        <a href="#" class="link-primary text-decoration-none">Quên mật khẩu?</a>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100 py-2">Đăng Nhập</button>
+                </form>
+                
+                <div class="auth-divider">hoặc</div>
+                
+                <div class="social-buttons">
+                    <a href="#" class="social-button google" id="googleLoginBtn">
+                        <span class="icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" preserveAspectRatio="xMidYMid" viewBox="0 0 256 262"><path fill="#4285F4" d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622 38.755 30.023 2.685.268c24.659-22.774 38.875-56.282 38.875-96.027"></path><path fill="#34A853" d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055-34.523 0-63.824-22.773-74.269-54.25l-1.531.13-40.298 31.187-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1"></path><path fill="#FBBC05" d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82 0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602l42.356-32.782"></path><path fill="#EB4335" d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0 79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251"></path></svg>
+                        </span>
+                        Tiếp tục với Google
+                    </a>
+                    
+                    <a href="#" class="social-button facebook" id="facebookLoginBtn">
+                        <span class="icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M24 12C24 5.37258 18.6274 0 12 0C5.37258 0 0 5.37258 0 12C0 17.9895 4.3882 22.954 10.125 23.8542V15.4688H7.07812V12H10.125V9.35625C10.125 6.34875 11.9166 4.6875 14.6576 4.6875C15.9701 4.6875 17.3438 4.92188 17.3438 4.92188V7.875H15.8306C14.34 7.875 13.875 8.80008 13.875 9.75V12H17.2031L16.6711 15.4688H13.875V23.8542C19.6118 22.954 24 17.9895 24 12Z" fill="#1877F2"/><path d="M16.6711 15.4688L17.2031 12H13.875V9.75C13.875 8.80102 14.34 7.875 15.8306 7.875H17.3438V4.92188C17.3438 4.92188 15.9705 4.6875 14.6576 4.6875C11.9166 4.6875 10.125 6.34875 10.125 9.35625V12H7.07812V15.4688H10.125V23.8542C11.3674 24.0486 12.6326 24.0486 13.875 23.8542V15.4688H16.6711Z" fill="white"/></svg>
+                        </span>
+                        Tiếp tục với Facebook
+                    </a>
+                    
+                    <a href="#" class="social-button github" id="githubLoginBtn">
+                        <span class="icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 0C5.37 0 0 5.37 0 12C0 17.31 3.435 21.795 8.205 23.385C8.805 23.49 9.03 23.13 9.03 22.815C9.03 22.53 9.015 21.585 9.015 20.58C6 21.135 5.22 19.845 4.98 19.17C4.845 18.825 4.26 17.76 3.75 17.475C3.33 17.25 2.73 16.695 3.735 16.68C4.68 16.665 5.355 17.55 5.58 17.91C6.66 19.725 8.385 19.215 9.075 18.9C9.18 18.12 9.495 17.595 9.84 17.295C7.17 16.995 4.38 15.96 4.38 11.37C4.38 10.065 4.845 8.985 5.61 8.145C5.49 7.845 5.07 6.615 5.73 4.965C5.73 4.965 6.735 4.65 9.03 6.195C9.99 5.925 11.01 5.79 12.03 5.79C13.05 5.79 14.07 5.925 15.03 6.195C17.325 4.635 18.33 4.965 18.33 4.965C18.99 6.615 18.57 7.845 18.45 8.145C19.215 8.985 19.68 10.05 19.68 11.37C19.68 15.975 16.875 16.995 14.205 17.295C14.64 17.67 15.015 18.39 15.015 19.515C15.015 21.12 15 22.41 15 22.815C15 23.13 15.225 23.505 15.825 23.385C18.2072 22.5807 20.2772 21.0497 21.7437 19.0074C23.2101 16.965 23.9993 14.5143 24 12C24 5.37 18.63 0 12 0Z"></path></svg>
+                        </span>
+                        Tiếp tục với GitHub
+                    </a>
+                    
+                    <a href="#" class="social-button saml" id="samlLoginBtn">
+                        <span class="icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        </span>
+                        Đăng nhập doanh nghiệp (SAML SSO)
+                    </a>
+                </div>
+            </div>
+            
+            <!-- Register Tab -->
+            <div class="tab-pane fade" id="register-pane" role="tabpanel" aria-labelledby="register-tab" tabindex="0">
+                <div id="register-alert" class="alert alert-danger" style="display: none;"></div>
+                
+                <form id="register-form">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <div class="form-floating">
+                                <input type="text" class="form-control" id="registerFirstName" placeholder="First Name" required>
+                                <label for="registerFirstName">Họ</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <div class="form-floating">
+                                <input type="text" class="form-control" id="registerLastName" placeholder="Last Name" required>
+                                <label for="registerLastName">Tên</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-floating mb-3">
+                        <input type="email" class="form-control" id="registerEmail" placeholder="name@example.com" required>
+                        <label for="registerEmail">Email</label>
+                    </div>
+                    
+                    <div class="form-floating position-relative mb-3">
+                        <input type="password" class="form-control" id="registerPassword" placeholder="Password" required minlength="8">
+                        <label for="registerPassword">Mật khẩu</label>
+                        <span class="password-toggle" id="registerPasswordToggle">
+                            <i data-feather="eye" id="registerPasswordShow"></i>
+                            <i data-feather="eye-off" id="registerPasswordHide" style="display: none;"></i>
+                        </span>
+                        
+                        <div class="password-strength mt-2" id="passwordStrength">
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar" id="passwordStrengthBar" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                            </div>
+                            <small class="form-text mt-1" id="passwordStrengthText">Mật khẩu phải có ít nhất 8 ký tự</small>
+                        </div>
+                    </div>
+                    
+                    <div class="form-floating position-relative mb-4">
+                        <input type="password" class="form-control" id="registerConfirmPassword" placeholder="Confirm Password" required>
+                        <label for="registerConfirmPassword">Xác nhận mật khẩu</label>
+                        <span class="password-toggle" id="confirmPasswordToggle">
+                            <i data-feather="eye" id="confirmPasswordShow"></i>
+                            <i data-feather="eye-off" id="confirmPasswordHide" style="display: none;"></i>
+                        </span>
+                    </div>
+                    
+                    <div class="form-check mb-4">
+                        <input class="form-check-input" type="checkbox" id="agreeTerms" required>
+                        <label class="form-check-label" for="agreeTerms">
+                            Tôi đồng ý với <a href="#" class="link-primary">Điều khoản dịch vụ</a> và <a href="#" class="link-primary">Chính sách riêng tư</a>
+                        </label>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100 py-2" id="registerButton">Đăng Ký</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="card-footer">
+        <div class="login-footer">
+            <p>© {{ now.year }} IAM System. Bảo mật bởi <a href="#" class="link-primary">Công nghệ mã hóa hiện đại</a></p>
+        </div>
+    </div>
+</div>
+
+<!-- MFA Challenge Modal -->
+<div class="modal fade" id="mfaChallengeModal" tabindex="-1" aria-labelledby="mfaChallengeModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mfaChallengeModalLabel">Xác thực hai yếu tố</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="mfaMethodSelect">
+                    <p>Vui lòng chọn phương thức xác thực:</p>
+                    
+                    <div class="mfa-methods-list">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="mfaMethod" id="mfaMethodTotp" value="totp" checked>
+                            <label class="form-check-label d-flex align-items-center" for="mfaMethodTotp">
+                                <span class="icon">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M15 9h.01"/><path d="M15 15h.01"/><path d="M9 15h.01"/></svg>
+                                </span>
+                                <div>
+                                    <div>Ứng dụng xác thực</div>
+                                    <small class="text-muted">Sử dụng Google Authenticator, Authy...</small>
+                                </div>
+                            </label>
+                        </div>
+                        
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="mfaMethod" id="mfaMethodWebauthn" value="webauthn">
+                            <label class="form-check-label d-flex align-items-center" for="mfaMethodWebauthn">
+                                <span class="icon">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15c6.667-6 13.333 0 20-6"/><path d="M9 22c-.865-.85-1.5-2-1.5-4 0-3.334 2.667-10 8-10C10 12 7 22 7 22"/><path d="M18 22c.863-.85 1.5-2 1.5-4 0-3.334-2.667-10-8-10 5.5 4 8.5 14 8.5 14"/></svg>
+                                </span>
+                                <div>
+                                    <div>Khóa bảo mật</div>
+                                    <small class="text-muted">YubiKey, Windows Hello, Touch ID...</small>
+                                </div>
+                            </label>
+                        </div>
+                        
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="mfaMethod" id="mfaMethodSms" value="sms">
+                            <label class="form-check-label d-flex align-items-center" for="mfaMethodSms">
+                                <span class="icon">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8V7l-3 2-3-2v1l3 2 3-2z"/><rect width="8" height="12" x="3" y="5" rx="1"/><path d="M7 15v2"/><path d="M9 17v-1"/><path d="M6 19v-2"/><path d="M7 9h.01"/></svg>
+                                </span>
+                                <div>
+                                    <div>SMS</div>
+                                    <small class="text-muted">Gửi mã tới +84•••••7890</small>
+                                </div>
+                            </label>
+                        </div>
+                        
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="mfaMethod" id="mfaMethodRecovery" value="recovery">
+                            <label class="form-check-label d-flex align-items-center" for="mfaMethodRecovery">
+                                <span class="icon">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10V6"/><path d="m8 14 4 4 4-4"/><rect width="16" height="16" x="4" y="2" rx="2"/><path d="M2 18h2"/><path d="M20 18h2"/><path d="M10 20v2"/><path d="M14 20v2"/></svg>
+                                </span>
+                                <div>
+                                    <div>Mã khôi phục</div>
+                                    <small class="text-muted">Sử dụng mã khôi phục dự phòng</small>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <button id="mfaMethodContinue" class="btn btn-primary w-100 mt-3">Tiếp tục</button>
+                </div>
+                
+                <!-- TOTP Verify Form -->
+                <div id="mfaTotpVerify" style="display: none;">
+                    <div class="text-center mb-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M15 9h.01"/><path d="M15 15h.01"/><path d="M9 15h.01"/></svg>
+                        <h5 class="mt-3">Mã xác thực</h5>
+                        <p>Nhập mã 6 chữ số từ ứng dụng xác thực của bạn</p>
+                    </div>
+                    
+                    <div class="mfa-code-inputs mb-4">
+                        <input type="text" class="form-control mfa-code-input" maxlength="1" data-index="1" pattern="[0-9]" inputmode="numeric">
+                        <input type="text" class="form-control mfa-code-input" maxlength="1" data-index="2" pattern="[0-9]" inputmode="numeric">
+                        <input type="text" class="form-control mfa-code-input" maxlength="1" data-index="3" pattern="[0-9]" inputmode="numeric">
+                        <input type="text" class="form-control mfa-code-input" maxlength="1" data-index="4" pattern="[0-9]" inputmode="numeric">
+                        <input type="text" class="form-control mfa-code-input" maxlength="1" data-index="5" pattern="[0-9]" inputmode="numeric">
+                        <input type="text" class="form-control mfa-code-input" maxlength="1" data-index="6" pattern="[0-9]" inputmode="numeric">
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <button type="button" class="btn btn-outline-secondary" id="mfaTotpBack">Quay lại</button>
+                        <button type="button" class="btn btn-primary" id="mfaTotpVerifyBtn">Xác thực</button>
+                    </div>
+                </div>
+                
+                <!-- WebAuthn Verify Form -->
+                <div id="mfaWebauthnVerify" style="display: none;">
+                    <div class="text-center mb-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15c6.667-6 13.333 0 20-6"/><path d="M9 22c-.865-.85-1.5-2-1.5-4 0-3.334 2.667-10 8-10C10 12 7 22 7 22"/><path d="M18 22c.863-.85 1.5-2 1.5-4 0-3.334-2.667-10-8-10 5.5 4 8.5 14 8.5 14"/></svg>
+                        <h5 class="mt-3">Khóa bảo mật</h5>
+                        <p>Sử dụng khóa bảo mật hoặc xác thực sinh trắc học</p>
+                    </div>
+                    
+                    <div class="text-center mb-4">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="mt-3">Vui lòng làm theo hướng dẫn trên thiết bị của bạn...</p>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <button type="button" class="btn btn-outline-secondary" id="mfaWebauthnBack">Quay lại</button>
+                        <button type="button" class="btn btn-primary" id="mfaWebauthnTryAgain">Thử lại</button>
+                    </div>
+                </div>
+                
+                <!-- SMS Verify Form -->
+                <div id="mfaSmsVerify" style="display: none;">
+                    <div class="text-center mb-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8V7l-3 2-3-2v1l3 2 3-2z"/><rect width="8" height="12" x="3" y="5" rx="1"/><path d="M7 15v2"/><path d="M9 17v-1"/><path d="M6 19v-2"/><path d="M7 9h.01"/></svg>
+                        <h5 class="mt-3">Mã SMS</h5>
+                        <p>Chúng tôi đã gửi mã xác thực tới +84•••••7890</p>
+                    </div>
+                    
+                    <div class="form-floating mb-4">
+                        <input type="text" class="form-control" id="smscode" placeholder="Mã xác thực" maxlength="6" inputmode="numeric">
+                        <label for="smscode">Mã xác thực</label>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <button type="button" class="btn btn-outline-secondary" id="mfaSmsBack">Quay lại</button>
+                        <button type="button" class="btn btn-primary" id="mfaSmsVerifyBtn">Xác thực</button>
+                    </div>
+                    
+                    <div class="text-center mt-3">
+                        <button type="button" class="btn btn-link" id="resendSmsBtn">Gửi lại mã</button>
+                    </div>
+                </div>
+                
+                <!-- Recovery Code Verify Form -->
+                <div id="mfaRecoveryVerify" style="display: none;">
+                    <div class="text-center mb-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10V6"/><path d="M8 14 12 18 16 14"/><rect width="16" height="16" x="4" y="2" rx="2"/><path d="M2 18H4"/><path d="M20 18H22"/><path d="M10 20V22"/><path d="M14 20V22"/></svg>
+                        <h5 class="mt-3">Mã khôi phục</h5>
+                        <p>Nhập mã khôi phục bạn đã lưu trước đó</p>
+                    </div>
+                    
+                    <div class="form-floating mb-4">
+                        <input type="text" class="form-control" id="recoveryCode" placeholder="ABCD-EFGH-IJKL-MNOP">
+                        <label for="recoveryCode">Mã khôi phục</label>
+                        <div class="form-text">Nhập mã theo định dạng XXXX-XXXX-XXXX-XXXX</div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <button type="button" class="btn btn-outline-secondary" id="mfaRecoveryBack">Quay lại</button>
+                        <button type="button" class="btn btn-primary" id="mfaRecoveryVerifyBtn">Xác thực</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize Feather icons
+        feather.replace();
+        
+        // Toggle password visibility
+        const togglePasswordVisibility = (fieldId, showId, hideId) => {
+            const field = document.getElementById(fieldId);
+            const showIcon = document.getElementById(showId);
+            const hideIcon = document.getElementById(hideId);
+            
+            if (field.type === 'password') {
+                field.type = 'text';
+                showIcon.style.display = 'none';
+                hideIcon.style.display = 'block';
+            } else {
+                field.type = 'password';
+                showIcon.style.display = 'block';
+                hideIcon.style.display = 'none';
+            }
+        };
+        
+        // Login password toggle
+        document.getElementById('loginPasswordToggle').addEventListener('click', function() {
+            togglePasswordVisibility('loginPassword', 'loginPasswordShow', 'loginPasswordHide');
+        });
+        
+        // Register password toggle
+        document.getElementById('registerPasswordToggle').addEventListener('click', function() {
+            togglePasswordVisibility('registerPassword', 'registerPasswordShow', 'registerPasswordHide');
+        });
+        
+        // Confirm password toggle
+        document.getElementById('confirmPasswordToggle').addEventListener('click', function() {
+            togglePasswordVisibility('registerConfirmPassword', 'confirmPasswordShow', 'confirmPasswordHide');
+        });
+        
+        // Password strength meter
+        const passwordInput = document.getElementById('registerPassword');
+        const strengthBar = document.getElementById('passwordStrengthBar');
+        const strengthText = document.getElementById('passwordStrengthText');
+        
+        passwordInput.addEventListener('input', function() {
+            const password = this.value;
+            let strength = 0;
+            let message = '';
+            
+            if (password.length >= 8) {
+                strength += 25;
+            }
+            
+            if (password.match(/[A-Z]/)) {
+                strength += 25;
+            }
+            
+            if (password.match(/[0-9]/)) {
+                strength += 25;
+            }
+            
+            if (password.match(/[^A-Za-z0-9]/)) {
+                strength += 25;
+            }
+            
+            strengthBar.style.width = strength + '%';
+            
+            if (strength <= 25) {
+                strengthBar.className = 'progress-bar bg-danger';
+                message = 'Mật khẩu yếu';
+            } else if (strength <= 50) {
+                strengthBar.className = 'progress-bar bg-warning';
+                message = 'Mật khẩu trung bình';
+            } else if (strength <= 75) {
+                strengthBar.className = 'progress-bar bg-info';
+                message = 'Mật khẩu khá mạnh';
+            } else {
+                strengthBar.className = 'progress-bar bg-success';
+                message = 'Mật khẩu mạnh';
+            }
+            
+            strengthText.textContent = message;
+        });
+        
+        // Login form submission
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            const rememberMe = document.getElementById('rememberMe').checked;
+            
+            // Simulate API call
+            console.log('Login attempt:', { email, password, rememberMe });
+            
+            // Show loading state
+            const submitButton = this.querySelector('button[type="submit"]');
+            const originalText = submitButton.textContent;
+            submitButton.disabled = true;
+            submitButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Đang xử lý...';
+            
+            // Simulate successful login with MFA challenge
+            setTimeout(() => {
+                submitButton.disabled = false;
+                submitButton.textContent = originalText;
+                
+                // Show MFA challenge modal
+                const mfaModal = new bootstrap.Modal(document.getElementById('mfaChallengeModal'));
+                mfaModal.show();
+            }, 1500);
+        });
+        
+        // Register form submission
+        document.getElementById('register-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const firstName = document.getElementById('registerFirstName').value;
+            const lastName = document.getElementById('registerLastName').value;
+            const email = document.getElementById('registerEmail').value;
+            const password = document.getElementById('registerPassword').value;
+            const confirmPassword = document.getElementById('registerConfirmPassword').value;
+            const agreeTerms = document.getElementById('agreeTerms').checked;
+            
+            // Validate passwords match
+            if (password !== confirmPassword) {
+                const alert = document.getElementById('register-alert');
+                alert.textContent = 'Mật khẩu không khớp. Vui lòng kiểm tra lại.';
+                alert.style.display = 'block';
+                return;
+            }
+            
+            // Simulate API call
+            console.log('Registration attempt:', { firstName, lastName, email, password, agreeTerms });
+            
+            // Show loading state
+            const submitButton = this.querySelector('button[type="submit"]');
+            const originalText = submitButton.textContent;
+            submitButton.disabled = true;
+            submitButton.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Đang xử lý...';
+            
+            // Simulate successful registration
+            setTimeout(() => {
+                submitButton.disabled = false;
+                submitButton.textContent = originalText;
+                
+                // Switch to login tab and show success message
+                document.getElementById('login-tab').click();
+                alert('Đăng ký thành công! Vui lòng kiểm tra email để xác nhận tài khoản.');
+            }, 1500);
+        });
+        
+        // MFA Method Continue button
+        document.getElementById('mfaMethodContinue').addEventListener('click', function() {
+            const selectedMethod = document.querySelector('input[name="mfaMethod"]:checked').value;
+            
+            // Hide method selection
+            document.getElementById('mfaMethodSelect').style.display = 'none';
+            
+            // Show selected verification method
+            switch (selectedMethod) {
+                case 'totp':
+                    document.getElementById('mfaTotpVerify').style.display = 'block';
+                    document.querySelector('.mfa-code-input').focus();
+                    break;
+                case 'webauthn':
+                    document.getElementById('mfaWebauthnVerify').style.display = 'block';
+                    // In a real application, this would trigger the WebAuthn API
+                    break;
+                case 'sms':
+                    document.getElementById('mfaSmsVerify').style.display = 'block';
+                    document.getElementById('smscode').focus();
+                    break;
+                case 'recovery':
+                    document.getElementById('mfaRecoveryVerify').style.display = 'block';
+                    document.getElementById('recoveryCode').focus();
+                    break;
+            }
+        });
+        
+        // MFA Back buttons
+        const backButtons = document.querySelectorAll('#mfaTotpBack, #mfaWebauthnBack, #mfaSmsBack, #mfaRecoveryBack');
+        backButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                // Hide all verification methods
+                document.getElementById('mfaTotpVerify').style.display = 'none';
+                document.getElementById('mfaWebauthnVerify').style.display = 'none';
+                document.getElementById('mfaSmsVerify').style.display = 'none';
+                document.getElementById('mfaRecoveryVerify').style.display = 'none';
+                
+                // Show method selection
+                document.getElementById('mfaMethodSelect').style.display = 'block';
+            });
+        });
+        
+        // TOTP Code Input Handling
+        const totpInputs = document.querySelectorAll('.mfa-code-input');
+        totpInputs.forEach(input => {
+            input.addEventListener('keyup', function(e) {
+                const index = parseInt(this.getAttribute('data-index'));
+                
+                // Only allow numbers
+                this.value = this.value.replace(/[^0-9]/g, '');
+                
+                // Auto-focus next input
+                if (this.value && index < 6) {
+                    document.querySelector(`.mfa-code-input[data-index="${index + 1}"]`).focus();
+                }
+                
+                // Handle backspace
+                if (e.key === 'Backspace' && !this.value && index > 1) {
+                    document.querySelector(`.mfa-code-input[data-index="${index - 1}"]`).focus();
+                }
+                
+                // Auto-submit when all fields are filled
+                if (areAllInputsFilled()) {
+                    document.getElementById('mfaTotpVerifyBtn').click();
+                }
+            });
+        });
+        
+        function areAllInputsFilled() {
+            for (let input of totpInputs) {
+                if (!input.value) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        
+        // TOTP Verify button
+        document.getElementById('mfaTotpVerifyBtn').addEventListener('click', function() {
+            // Collect TOTP code
+            let code = '';
+            totpInputs.forEach(input => {
+                code += input.value;
+            });
+            
+            if (code.length !== 6) {
+                alert('Vui lòng nhập đủ 6 chữ số');
+                return;
+            }
+            
+            // Show loading state
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Đang xử lý...';
+            
+            // Simulate verification
+            setTimeout(() => {
+                this.disabled = false;
+                this.innerHTML = 'Xác thực';
+                
+                // Close MFA modal
+                bootstrap.Modal.getInstance(document.getElementById('mfaChallengeModal')).hide();
+                
+                // Redirect to dashboard
+                window.location.href = '/dashboard';
+            }, 1500);
+        });
+        
+        // SMS Verify button
+        document.getElementById('mfaSmsVerifyBtn').addEventListener('click', function() {
+            const code = document.getElementById('smscode').value;
+            
+            if (!code || code.length !== 6) {
+                alert('Vui lòng nhập đúng mã 6 chữ số');
+                return;
+            }
+            
+            // Show loading state
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Đang xử lý...';
+            
+            // Simulate verification
+            setTimeout(() => {
+                this.disabled = false;
+                this.innerHTML = 'Xác thực';
+                
+                // Close MFA modal
+                bootstrap.Modal.getInstance(document.getElementById('mfaChallengeModal')).hide();
+                
+                // Redirect to dashboard
+                window.location.href = '/dashboard';
+            }, 1500);
+        });
+        
+        // Recovery Code Verify button
+        document.getElementById('mfaRecoveryVerifyBtn').addEventListener('click', function() {
+            const code = document.getElementById('recoveryCode').value;
+            
+            if (!code || code.length < 10) {
+                alert('Vui lòng nhập đúng định dạng mã khôi phục');
+                return;
+            }
+            
+            // Show loading state
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Đang xử lý...';
+            
+            // Simulate verification
+            setTimeout(() => {
+                this.disabled = false;
+                this.innerHTML = 'Xác thực';
+                
+                // Close MFA modal
+                bootstrap.Modal.getInstance(document.getElementById('mfaChallengeModal')).hide();
+                
+                // Redirect to dashboard
+                window.location.href = '/dashboard';
+            }, 1500);
+        });
+        
+        // Resend SMS code
+        document.getElementById('resendSmsBtn').addEventListener('click', function() {
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Đang gửi...';
+            
+            setTimeout(() => {
+                this.disabled = false;
+                this.innerHTML = 'Gửi lại mã';
+                alert('Đã gửi lại mã mới đến điện thoại của bạn.');
+            }, 1500);
+        });
+        
+        // WebAuthn try again button
+        document.getElementById('mfaWebauthnTryAgain').addEventListener('click', function() {
+            // Simulate starting the WebAuthn process again
+            alert('Đang khởi động lại quá trình xác thực...');
+        });
+        
+        // Social login buttons
+        document.getElementById('googleLoginBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            alert('Chuyển hướng đến trang đăng nhập Google...');
+        });
+        
+        document.getElementById('facebookLoginBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            alert('Chuyển hướng đến trang đăng nhập Facebook...');
+        });
+        
+        document.getElementById('githubLoginBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            alert('Chuyển hướng đến trang đăng nhập GitHub...');
+        });
+        
+        document.getElementById('samlLoginBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            alert('Chuyển hướng đến trang đăng nhập doanh nghiệp...');
+        });
+    });
+</script>
+{% endblock %}

@@ -10,7 +10,7 @@ def inject_now():
 
 @app.route('/')
 def index():
-    return render_template('dashboard_new.html')
+    return render_template('login_new.html')
 
 @app.route('/dashboard')
 def dashboard():
