@@ -1,97 +1,90 @@
-# IAM System
+# Hệ thống Quản lý Danh tính và Truy cập (IAM)
 
-Hệ thống quản lý danh tính và quyền truy cập (IAM) với backend Go và frontend React.
+Một hệ thống quản lý danh tính và truy cập doanh nghiệp toàn diện được thiết kế để cung cấp bảo mật mạnh mẽ với giao diện người dùng hiện đại, trực quan.
 
-## Cấu trúc dự án
+## Mô tả dự án
 
-Dự án được chia thành hai phần chính:
+Hệ thống IAM này là một giải pháp quản lý danh tính và truy cập toàn diện, được xây dựng bằng kiến trúc microservice. Nó cung cấp các tính năng xác thực và ủy quyền mạnh mẽ, quản lý người dùng và vai trò, cùng với nhiều phương thức xác thực đa yếu tố.
 
-### Backend (Go)
+### Tính năng chính
 
-Backend được xây dựng với ngôn ngữ Go, sử dụng kiến trúc Clean Architecture:
-
-```
-backend/
-├── api/            # API layer - HTTP handlers, middleware, routing
-├── cmd/            # Command line applications
-├── domain/         # Business domain (entities, repository interfaces, use cases) 
-├── infrastructure/ # Implementation details (database, auth providers, etc.)
-└── pkg/            # Shared utilities and helpers
-```
-
-### Frontend (React + TypeScript)
-
-Frontend được xây dựng với React và TypeScript:
-
-```
-frontend/
-├── public/         # Static assets
-└── src/            # Application source code
-    ├── components/ # Reusable React components
-    ├── pages/      # Page components
-    ├── services/   # API client and other services
-    └── utils/      # Helper functions and utilities
-```
-
-## Tính năng
-
-- Xác thực đa phương thức: JWT, SAML 2.0, OAuth 2.0/OpenID Connect, LDAP
-- Xác thực đa yếu tố (MFA): TOTP, WebAuthn, và các phương thức khác
-- Quản lý người dùng và phân quyền
-- Quản lý vai trò (RBAC)
-- Theo dõi hoạt động và ghi nhật ký kiểm toán
-- RESTful API đầy đủ
-- Giao diện người dùng hiện đại và thân thiện
+- **Nhiều phương thức xác thực**: JWT, SAML 2.0, OAuth 2.0/OpenID Connect, LDAP
+- **Xác thực đa yếu tố (MFA)**: TOTP, WebAuthn/FIDO2, SMS, Email, mã khôi phục
+- **Quản lý người dùng toàn diện**: Tìm kiếm, lọc, quản lý hàng loạt, thông tin chi tiết
+- **Kiểm soát truy cập dựa trên vai trò (RBAC)**: Quản lý vai trò và quyền linh hoạt
+- **Phát hành và quản lý token JWT**
+- **Tương thích REST API** cho các hệ thống khách
+- **Tích hợp liền mạch** với các ứng dụng khác
 
 ## Công nghệ sử dụng
 
-### Backend
-- Go (Golang)
-- Clean Architecture
-- PostgreSQL (cơ sở dữ liệu)
-- Redis (quản lý phiên và cache)
-- JWT cho xác thực
-- Các thư viện cho SAML, OAuth, LDAP
+- **Backend**: Go (Golang) - Kiến trúc sạch, module hóa
+- **Frontend**: React/TypeScript - Giao diện người dùng hiện đại và đáp ứng
+- **Cơ sở dữ liệu**: PostgreSQL
+- **Caching**: Redis
+- **Containerization**: Docker & Docker Compose
+- **Xác thực**: JWT, SAML 2.0, OAuth 2.0/OpenID Connect, LDAP
+- **Xác thực đa yếu tố**: TOTP, WebAuthn/FIDO2
 
-### Frontend
-- React + TypeScript
-- React Router cho điều hướng
-- Bootstrap cho UI
-- Axios cho HTTP client
-- React Feather cho icons
-- CSS modules cho styling
+## Kiến trúc
 
-## Cài đặt và chạy
+Hệ thống được xây dựng theo mô hình microservice với các thành phần sau:
 
-### Backend
+- **API Gateway**: Điểm truy cập duy nhất cho tất cả các dịch vụ
+- **Auth Service**: Xử lý xác thực và phát hành token
+- **User Service**: Quản lý thông tin người dùng
+- **Role Service**: Quản lý vai trò và quyền hạn
+- **MFA Service**: Quản lý xác thực đa yếu tố
 
-```bash
-cd backend
-go mod tidy
-go run cmd/app/main.go
-```
+## Bắt đầu
 
-### Frontend
+Xem hướng dẫn chi tiết trong [tài liệu triển khai](DEPLOYMENT.md).
+
+### Cài đặt nhanh với Docker
 
 ```bash
-cd frontend
-npm install
-npm start
+# Clone repository
+git clone https://github.com/your-organization/iam-system.git
+cd iam-system
+
+# Tạo file .env từ mẫu
+cp .env.example .env
+
+# Chỉnh sửa file .env nếu cần
+
+# Khởi động toàn bộ hệ thống
+docker-compose up -d
 ```
 
-## API Endpoints
+### Truy cập giao diện người dùng
 
-API được tổ chức theo cấu trúc RESTful:
+Sau khi khởi động, bạn có thể truy cập:
 
-- `/api/v1/auth` - Endpoints xác thực
-- `/api/v1/users` - Quản lý người dùng
-- `/api/v1/roles` - Quản lý vai trò
-- `/api/v1/permissions` - Quản lý quyền
+- **Frontend**: http://localhost
+- **API Gateway**: http://localhost:8080
+- **API Documentation**: http://localhost:8080/api/docs
 
-## Tích hợp với các hệ thống khác
+## Tích hợp với ứng dụng khác
 
-Xem tài liệu về kịch bản tích hợp IAM với các ứng dụng khác:
-- OAuth 2.0/OpenID Connect
-- SAML 2.0
-- Webhooks cho đồng bộ dữ liệu người dùng
-- Xử lý ngoại lệ và dự phòng
+Hệ thống IAM cung cấp nhiều cách tích hợp:
+
+- **OAuth 2.0/OpenID Connect**: Cho ứng dụng web và mobile
+- **SAML 2.0**: Cho ứng dụng doanh nghiệp
+- **JWT Validation**: Cho API microservice
+- **API Đồng bộ hóa**: Cho đồng bộ người dùng và vai trò
+
+Xem chi tiết trong [tài liệu tích hợp](./docs/integration.md).
+
+## Bảo mật
+
+Hệ thống tuân thủ các thực hành bảo mật tốt nhất:
+
+- Mã hóa dữ liệu nhạy cảm
+- Lưu trữ mật khẩu an toàn (bcrypt)
+- Bảo vệ khỏi tấn công phổ biến (CSRF, XSS, SQL Injection)
+- Khóa tài khoản sau nhiều lần đăng nhập thất bại
+- Logging và giám sát bảo mật
+
+## License
+
+Bản quyền © 2025 IAM System
