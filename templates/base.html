@@ -24,7 +24,7 @@
                         <a class="nav-link" href="{{ url_for('index') }}">Home</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('auth_bp.login_page') }}">Login</a>
+                        <a class="nav-link" href="#">Login</a>
                     </li>
                 </ul>
                 <div class="d-flex" id="userNav" style="display: none !important;">
@@ -94,15 +94,15 @@
                     localStorage.removeItem('access_token');
                     localStorage.removeItem('user_data');
                     
-                    // Redirect to login page
-                    window.location.href = "{{ url_for('auth_bp.login_page') }}";
+                    // Redirect to home page
+                    window.location.href = "/";
                 })
                 .catch(error => {
                     console.error('Logout error:', error);
                     // Still clear local storage and redirect
                     localStorage.removeItem('access_token');
                     localStorage.removeItem('user_data');
-                    window.location.href = "{{ url_for('auth_bp.login_page') }}";
+                    window.location.href = "/";
                 });
             });
         });

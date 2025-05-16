@@ -1,0 +1,599 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<title>Role Management - IAM System</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/iam-ui.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="role-management-container">
+    <!-- Page Header -->
+    <div class="dashboard-header">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <h1>Role Management</h1>
+                <p class="text-muted">Define and manage roles and permissions</p>
+            </div>
+            <div class="col-md-6 text-md-end">
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addRoleModal">
+                    <i data-feather="plus"></i> Add Role
+                </button>
+                <div class="btn-group ms-2" role="group">
+                    <button type="button" class="btn btn-outline-secondary" id="refreshRoleList">
+                        <i data-feather="refresh-cw"></i>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="exportRoles">
+                        <i data-feather="download"></i> Export
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Role Overview -->
+    <div class="row">
+        <div class="col-lg-4">
+            <!-- Role List -->
+            <div class="iam-card">
+                <div class="iam-card-header">
+                    <h5 class="m-0">Roles</h5>
+                    <div class="input-group input-group-sm" style="width: 150px;">
+                        <input type="text" class="form-control" placeholder="Search roles" id="roleSearch">
+                        <span class="input-group-text">
+                            <i data-feather="search" style="width: 1rem; height: 1rem;"></i>
+                        </span>
+                    </div>
+                </div>
+                <div class="iam-card-body p-0">
+                    <ul class="list-group list-group-flush role-list">
+                        <li class="list-group-item d-flex justify-content-between align-items-center active" data-role-id="1">
+                            <div>
+                                <strong>Administrator</strong>
+                                <div class="text-muted small">Full system access</div>
+                            </div>
+                            <span class="badge bg-primary rounded-pill">8 users</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center" data-role-id="2">
+                            <div>
+                                <strong>User</strong>
+                                <div class="text-muted small">Standard user access</div>
+                            </div>
+                            <span class="badge bg-primary rounded-pill">143 users</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center" data-role-id="3">
+                            <div>
+                                <strong>Manager</strong>
+                                <div class="text-muted small">Department management</div>
+                            </div>
+                            <span class="badge bg-primary rounded-pill">23 users</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center" data-role-id="4">
+                            <div>
+                                <strong>Auditor</strong>
+                                <div class="text-muted small">Read-only access</div>
+                            </div>
+                            <span class="badge bg-primary rounded-pill">5 users</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center" data-role-id="5">
+                            <div>
+                                <strong>Guest</strong>
+                                <div class="text-muted small">Limited access</div>
+                            </div>
+                            <span class="badge bg-primary rounded-pill">12 users</span>
+                        </li>
+                    </ul>
+                </div>
+                <div class="iam-card-footer text-center">
+                    <small class="text-muted">5 roles in total</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <!-- Role Details -->
+            <div class="iam-card">
+                <div class="iam-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="m-0">Administrator Role</h5>
+                    <div>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="editRoleBtn">
+                            <i data-feather="edit-2" style="width: 1rem; height: 1rem;"></i> Edit Role
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" id="deleteRoleBtn">
+                            <i data-feather="trash-2" style="width: 1rem; height: 1rem;"></i> Delete
+                        </button>
+                    </div>
+                </div>
+                <div class="iam-card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <h6>Role Information</h6>
+                            <dl class="row">
+                                <dt class="col-sm-4">Name</dt>
+                                <dd class="col-sm-8">Administrator</dd>
+                                
+                                <dt class="col-sm-4">Description</dt>
+                                <dd class="col-sm-8">Full system access with all permissions</dd>
+                                
+                                <dt class="col-sm-4">Created</dt>
+                                <dd class="col-sm-8">January 15, 2023</dd>
+                                
+                                <dt class="col-sm-4">Last Updated</dt>
+                                <dd class="col-sm-8">March 22, 2023</dd>
+                            </dl>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Role Statistics</h6>
+                            <dl class="row">
+                                <dt class="col-sm-6">Users with this role</dt>
+                                <dd class="col-sm-6">8</dd>
+                                
+                                <dt class="col-sm-6">Active users</dt>
+                                <dd class="col-sm-6">7</dd>
+                                
+                                <dt class="col-sm-6">Permission count</dt>
+                                <dd class="col-sm-6">28 permissions</dd>
+                                
+                                <dt class="col-sm-6">Inheritance</dt>
+                                <dd class="col-sm-6">None (base role)</dd>
+                            </dl>
+                        </div>
+                    </div>
+
+                    <!-- Permission Tabs -->
+                    <ul class="nav nav-tabs" id="permissionTabs" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active" id="matrix-tab" data-bs-toggle="tab" data-bs-target="#matrix-tab-pane" type="button" role="tab" aria-controls="matrix-tab-pane" aria-selected="true">Permission Matrix</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="users-tab" data-bs-toggle="tab" data-bs-target="#users-tab-pane" type="button" role="tab" aria-controls="users-tab-pane" aria-selected="false">Assigned Users</button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link" id="audit-tab" data-bs-toggle="tab" data-bs-target="#audit-tab-pane" type="button" role="tab" aria-controls="audit-tab-pane" aria-selected="false">Audit Log</button>
+                        </li>
+                    </ul>
+                    <div class="tab-content p-3" id="permissionTabsContent">
+                        <!-- Permission Matrix Tab -->
+                        <div class="tab-pane fade show active" id="matrix-tab-pane" role="tabpanel" aria-labelledby="matrix-tab" tabindex="0">
+                            <div class="table-responsive">
+                                <table class="permission-matrix">
+                                    <thead>
+                                        <tr>
+                                            <th>Resource / Action</th>
+                                            <th>View</th>
+                                            <th>Create</th>
+                                            <th>Edit</th>
+                                            <th>Delete</th>
+                                            <th>Approve</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td><strong>Users</strong></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Roles</strong></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Groups</strong></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Security Settings</strong></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Audit Logs</strong></td>
+                                            <td class="yes"><i data-feather="check" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="no"><i data-feather="x" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="no"><i data-feather="x" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="no"><i data-feather="x" style="width: 1rem; height: 1rem;"></i></td>
+                                            <td class="no"><i data-feather="x" style="width: 1rem; height: 1rem;"></i></td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <!-- Assigned Users Tab -->
+                        <div class="tab-pane fade" id="users-tab-pane" role="tabpanel" aria-labelledby="users-tab" tabindex="0">
+                            <div class="table-responsive">
+                                <table class="table">
+                                    <thead>
+                                        <tr>
+                                            <th>User</th>
+                                            <th>Email</th>
+                                            <th>Status</th>
+                                            <th>Assigned Date</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    <div class="user-avatar me-2">JS</div>
+                                                    <div>John Smith</div>
+                                                </div>
+                                            </td>
+                                            <td>john.smith@example.com</td>
+                                            <td><span class="user-status active">Active</span></td>
+                                            <td>Jan 15, 2023</td>
+                                            <td>
+                                                <button class="btn btn-sm btn-outline-danger" data-action="remove-user" data-user-id="1">
+                                                    <i data-feather="user-minus" style="width: 1rem; height: 1rem;"></i> Remove
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    <div class="user-avatar me-2">MJ</div>
+                                                    <div>Michael Johnson</div>
+                                                </div>
+                                            </td>
+                                            <td>michael.johnson@example.com</td>
+                                            <td><span class="user-status active">Active</span></td>
+                                            <td>Feb 3, 2023</td>
+                                            <td>
+                                                <button class="btn btn-sm btn-outline-danger" data-action="remove-user" data-user-id="2">
+                                                    <i data-feather="user-minus" style="width: 1rem; height: 1rem;"></i> Remove
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                <div class="d-flex align-items-center">
+                                                    <div class="user-avatar me-2">AL</div>
+                                                    <div>Amy Lee</div>
+                                                </div>
+                                            </td>
+                                            <td>amy.lee@example.com</td>
+                                            <td><span class="user-status inactive">Inactive</span></td>
+                                            <td>Mar 22, 2023</td>
+                                            <td>
+                                                <button class="btn btn-sm btn-outline-danger" data-action="remove-user" data-user-id="3">
+                                                    <i data-feather="user-minus" style="width: 1rem; height: 1rem;"></i> Remove
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <button class="btn btn-primary mt-3" data-bs-toggle="modal" data-bs-target="#assignUserModal">
+                                <i data-feather="user-plus" style="width: 1rem; height: 1rem;"></i> Assign Users
+                            </button>
+                        </div>
+                        
+                        <!-- Audit Log Tab -->
+                        <div class="tab-pane fade" id="audit-tab-pane" role="tabpanel" aria-labelledby="audit-tab" tabindex="0">
+                            <div class="audit-log">
+                                <div class="audit-log-item update">
+                                    <div class="audit-timestamp">March 22, 2023, 10:45 AM</div>
+                                    <div class="audit-action">Role Permissions Updated</div>
+                                    <div class="audit-details">John Smith updated permissions for the Administrator role</div>
+                                </div>
+                                <div class="audit-log-item update">
+                                    <div class="audit-timestamp">February 15, 2023, 3:22 PM</div>
+                                    <div class="audit-action">User Assigned</div>
+                                    <div class="audit-details">Michael Johnson was assigned the Administrator role</div>
+                                </div>
+                                <div class="audit-log-item update">
+                                    <div class="audit-timestamp">January 15, 2023, 11:15 AM</div>
+                                    <div class="audit-action">Role Created</div>
+                                    <div class="audit-details">Administrator role was created by System Administrator</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Role Modal -->
+<div class="modal fade" id="addRoleModal" tabindex="-1" aria-labelledby="addRoleModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addRoleModalLabel">Add New Role</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="addRoleForm">
+                    <div class="mb-3">
+                        <label for="roleName" class="form-label">Role Name</label>
+                        <input type="text" class="form-control" id="roleName" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="roleDescription" class="form-label">Description</label>
+                        <textarea class="form-control" id="roleDescription" rows="3"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="baseRole" class="form-label">Base Role (Inherit Permissions)</label>
+                        <select class="form-select" id="baseRole">
+                            <option value="">None</option>
+                            <option value="2">User</option>
+                            <option value="3">Manager</option>
+                            <option value="5">Guest</option>
+                        </select>
+                        <div class="form-text">Inherits all permissions from the selected role</div>
+                    </div>
+                    
+                    <h6 class="mt-4 mb-3">Permissions</h6>
+                    <div class="table-responsive">
+                        <table class="permission-matrix">
+                            <thead>
+                                <tr>
+                                    <th>Resource / Action</th>
+                                    <th>View</th>
+                                    <th>Create</th>
+                                    <th>Edit</th>
+                                    <th>Delete</th>
+                                    <th>Approve</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>Users</strong></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Roles</strong></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Groups</strong></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Security Settings</strong></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Audit Logs</strong></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                    <td><input type="checkbox" class="form-check-input"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="saveRoleBtn">Save Role</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Assign Users Modal -->
+<div class="modal fade" id="assignUserModal" tabindex="-1" aria-labelledby="assignUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="assignUserModalLabel">Assign Users to Administrator Role</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="userSearch" class="form-label">Search Users</label>
+                    <input type="text" class="form-control" id="userSearchModal" placeholder="Type to search users">
+                </div>
+                <div class="list-group" id="userSearchResults">
+                    <label class="list-group-item d-flex gap-2">
+                        <input class="form-check-input flex-shrink-0" type="checkbox" value="">
+                        <span>
+                            <div>David Wilson</div>
+                            <small class="d-block text-muted">david.wilson@example.com</small>
+                        </span>
+                    </label>
+                    <label class="list-group-item d-flex gap-2">
+                        <input class="form-check-input flex-shrink-0" type="checkbox" value="">
+                        <span>
+                            <div>Jessica Brown</div>
+                            <small class="d-block text-muted">jessica.brown@example.com</small>
+                        </span>
+                    </label>
+                    <label class="list-group-item d-flex gap-2">
+                        <input class="form-check-input flex-shrink-0" type="checkbox" value="">
+                        <span>
+                            <div>Steven Taylor</div>
+                            <small class="d-block text-muted">steven.taylor@example.com</small>
+                        </span>
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="assignUsersBtn">Assign Selected Users</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialize feather icons
+        feather.replace();
+
+        // Role list click handler
+        const roleListItems = document.querySelectorAll('.role-list li');
+        roleListItems.forEach(item => {
+            item.addEventListener('click', function() {
+                // Remove active class from all items
+                roleListItems.forEach(li => li.classList.remove('active'));
+                
+                // Add active class to clicked item
+                this.classList.add('active');
+                
+                // In a real application, we would load the selected role details
+                // For this demo, we'll just show a message
+                const roleId = this.getAttribute('data-role-id');
+                console.log(`Loading details for role ID: ${roleId}`);
+                
+                // We could update the role details panel here based on the selected role
+            });
+        });
+
+        // Role search functionality
+        const roleSearchInput = document.getElementById('roleSearch');
+        roleSearchInput.addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            
+            roleListItems.forEach(item => {
+                const roleName = item.querySelector('strong').textContent.toLowerCase();
+                const roleDesc = item.querySelector('.text-muted').textContent.toLowerCase();
+                
+                if (roleName.includes(searchTerm) || roleDesc.includes(searchTerm)) {
+                    item.style.display = '';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        });
+
+        // Edit role button handler
+        document.getElementById('editRoleBtn').addEventListener('click', function() {
+            // In a real application, we would show a modal with the role details for editing
+            alert('Edit role functionality would be implemented here');
+        });
+
+        // Delete role button handler
+        document.getElementById('deleteRoleBtn').addEventListener('click', function() {
+            if (confirm('Are you sure you want to delete this role? Users with this role will lose these permissions.')) {
+                // In a real application, we would call an API to delete the role
+                alert('Role deleted successfully');
+            }
+        });
+
+        // Remove user from role handler
+        const removeUserButtons = document.querySelectorAll('[data-action="remove-user"]');
+        removeUserButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                const userId = this.getAttribute('data-user-id');
+                if (confirm(`Are you sure you want to remove this user from the Administrator role?`)) {
+                    // In a real application, we would call an API to remove the user from the role
+                    alert(`User removed from Administrator role`);
+                    // We could remove the row from the table here
+                }
+            });
+        });
+
+        // Save role button handler
+        document.getElementById('saveRoleBtn').addEventListener('click', function() {
+            const form = document.getElementById('addRoleForm');
+            const formValid = form.checkValidity();
+            
+            if (!formValid) {
+                form.reportValidity();
+                return;
+            }
+            
+            // Simulate saving role
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Saving...';
+            
+            setTimeout(() => {
+                this.disabled = false;
+                this.innerHTML = 'Save Role';
+                
+                // Close modal and show success message
+                const modal = bootstrap.Modal.getInstance(document.getElementById('addRoleModal'));
+                modal.hide();
+                
+                alert('Role added successfully!');
+                // In a real application, we would reload the role list here
+            }, 1500);
+        });
+
+        // Assign users button handler
+        document.getElementById('assignUsersBtn').addEventListener('click', function() {
+            // Get selected users
+            const selectedCheckboxes = document.querySelectorAll('#userSearchResults input[type="checkbox"]:checked');
+            const selectedUsers = Array.from(selectedCheckboxes).map(checkbox => {
+                const userElement = checkbox.nextElementSibling;
+                return userElement.querySelector('div').textContent;
+            });
+            
+            if (selectedUsers.length === 0) {
+                alert('Please select at least one user to assign to this role');
+                return;
+            }
+            
+            // Simulate assigning users
+            this.disabled = true;
+            this.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Assigning...';
+            
+            setTimeout(() => {
+                this.disabled = false;
+                this.innerHTML = 'Assign Selected Users';
+                
+                // Close modal and show success message
+                const modal = bootstrap.Modal.getInstance(document.getElementById('assignUserModal'));
+                modal.hide();
+                
+                alert(`${selectedUsers.length} users assigned to the Administrator role successfully!`);
+                // In a real application, we would reload the user list here
+            }, 1500);
+        });
+
+        // User search in modal
+        document.getElementById('userSearchModal').addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            const userItems = document.querySelectorAll('#userSearchResults .list-group-item');
+            
+            userItems.forEach(item => {
+                const userName = item.querySelector('div').textContent.toLowerCase();
+                const userEmail = item.querySelector('small').textContent.toLowerCase();
+                
+                if (userName.includes(searchTerm) || userEmail.includes(searchTerm)) {
+                    item.style.display = '';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}
