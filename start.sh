@@ -1,14 +1,22 @@
 #!/bin/bash
 
-# This script is used to start the application
+# Kiểm tra xem có Go chưa
+if ! command -v go &> /dev/null; then
+    echo "Go chưa được cài đặt. Đang cài đặt Go..."
+    # Cài đặt Go (có thể thay đổi tùy môi trường)
+    # ... thêm lệnh cài đặt Go phù hợp với môi trường máy chủ
+fi
 
-# Make sure bin directory exists
-mkdir -p bin
+# Build ứng dụng Go
+echo "Đang build ứng dụng Go..."
+go build -o iam-server main.go
 
-# Build the simple server
-echo "Building the Go server..."
-go build -o bin/server ./main.go
-
-# Run the application
-echo "Starting the Go server (port 5000)..."
-exec ./bin/server
+# Kiểm tra kết quả build
+if [ $? -eq 0 ]; then
+    echo "Build thành công. Đang khởi động máy chủ IAM..."
+    # Chạy máy chủ
+    ./iam-server
+else
+    echo "Build thất bại. Kiểm tra lỗi ở trên."
+    exit 1
+fi
