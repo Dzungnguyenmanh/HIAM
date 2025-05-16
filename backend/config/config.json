@@ -1,0 +1,59 @@
+{
+  "server": {
+    "timeout": 30,
+    "idle_timeout": 120,
+    "read_timeout": 15,
+    "write_timeout": 15
+  },
+  "auth": {
+    "jwt_expiry": 3600,
+    "refresh_token_expiry": 604800,
+    "session_expiry": 86400,
+    "allowed_origins": ["http://localhost", "https://localhost"],
+    "cookie_secure": false,
+    "cookie_http_only": true
+  },
+  "mfa": {
+    "totp_enabled": true,
+    "webauthn_enabled": true,
+    "sms_enabled": false,
+    "email_enabled": false,
+    "recovery_codes_enabled": true,
+    "recovery_codes_count": 10,
+    "verification_timeout": 300,
+    "max_verification_attempts": 5
+  },
+  "user": {
+    "password_min_length": 10,
+    "password_require_uppercase": true,
+    "password_require_lowercase": true,
+    "password_require_number": true,
+    "password_require_special": true,
+    "login_max_attempts": 5,
+    "login_lockout_duration": 900,
+    "username_min_length": 3,
+    "username_max_length": 64,
+    "default_user_role": "user"
+  },
+  "ldap": {
+    "enabled": false,
+    "server": "",
+    "port": 389,
+    "bind_dn": "",
+    "bind_password": "",
+    "search_base": "",
+    "search_filter": "(uid=%s)",
+    "group_search_base": "",
+    "group_search_filter": "(member=%s)",
+    "admin_group": "administrators"
+  },
+  "saml": {
+    "enabled": false,
+    "entity_id": "https://localhost/saml/metadata",
+    "acs_url": "https://localhost/saml/acs",
+    "sls_url": "https://localhost/saml/sls",
+    "metadata_url": "https://localhost/saml/metadata",
+    "certificate": "",
+    "private_key": ""
+  }
+}

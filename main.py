@@ -1,45 +1,38 @@
-from flask import Flask, render_template, jsonify
+from flask import Flask, render_template, jsonify, redirect
 import os
-import subprocess
-import threading
-import time
 
 app = Flask(__name__)
 
-# Vai trò: Cầu nối tạm thời khi chuyển từ frontend cũ sang mới
-# Role: Temporary bridge during frontend transition
+# Vai trò: Cầu nối tạm thời cho docker-compose
+# Role: Temporary bridge for docker-compose setup
 
 @app.route('/')
 def index():
-    """Hiển thị trang chuyển tiếp hoặc chạy Go Backend"""
-    return render_template('redirect.html', url='/frontend')
+    """Hiển thị trang chuyển tiếp về microservice architecture"""
+    # Redirect to API gateway or show info page
+    return render_template('redirect.html', url='http://localhost:8080')
 
-@app.route('/api/health')
+@app.route('/api')
+def api_info():
+    """API information endpoint"""
+    return redirect('http://localhost:8080/api/health')
+
+@app.route('/health')
 def health():
     """Health check endpoint"""
     return jsonify({
         "status": "ok",
         "message": "IAM System bridge is running",
+        "architecture": "microservices",
         "components": {
-            "frontend": "redirecting to React app",
-            "backend": "running Go backend"
+            "api_gateway": "http://localhost:8080",
+            "auth_service": "http://localhost:8081",
+            "user_service": "http://localhost:8082",
+            "role_service": "http://localhost:8083",
+            "mfa_service": "http://localhost:8084",
+            "frontend": "http://localhost"
         }
     })
-
-# Start Go backend in a separate thread
-def run_go_backend():
-    time.sleep(2)  # Give Flask time to start
-    os.chdir('backend')
-    try:
-        subprocess.run(["go", "run", "main.go"], check=True)
-    except subprocess.CalledProcessError:
-        print("Error starting Go backend")
-    os.chdir('..')
-
-# Start the backend thread when this module is imported
-backend_thread = threading.Thread(target=run_go_backend)
-backend_thread.daemon = True
-backend_thread.start()
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
