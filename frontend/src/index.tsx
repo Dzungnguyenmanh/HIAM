@@ -3,11 +3,16 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
-import 'bootstrap/dist/css/bootstrap.min.css';
 
+// Import Bootstrap CSS theme with Replit dark theme
+import 'https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css';
+
+// Initialize application
 const root = ReactDOM.createRoot(
   document.getElementById('root') as HTMLElement
 );
+
+// Enable React Strict Mode for development
 root.render(
   <React.StrictMode>
     <App />

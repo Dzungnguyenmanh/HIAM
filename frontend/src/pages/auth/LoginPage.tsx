@@ -1,26 +1,138 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as Icon from 'react-feather';
+import { useAuth } from '../../contexts/AuthContext';
 import './LoginPage.css';
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
   const [passwordStrength, setPasswordStrength] = useState(0);
   
-  const handleLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    // Handle login logic here
-    navigate('/dashboard');
+  // Form state
+  const [loginForm, setLoginForm] = useState({
+    email: '',
+    password: '',
+    rememberMe: false
+  });
+  
+  const [registerForm, setRegisterForm] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    agreeTerms: false
+  });
+  
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showMfa, setShowMfa] = useState(false);
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaToken, setMfaToken] = useState('');
+  
+  // Handle login input changes
+  const handleLoginChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { id, value, type, checked } = e.target;
+    const fieldName = id === 'loginEmail' ? 'email' : id === 'loginPassword' ? 'password' : 'rememberMe';
+    setLoginForm({
+      ...loginForm,
+      [fieldName]: type === 'checkbox' ? checked : value
+    });
   };
   
-  const handleRegister = (e: React.FormEvent) => {
+  // Handle login submission
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle register logic here
-    setActiveTab('login');
-    // Show success message
+    setError(null);
+    setLoading(true);
+    
+    try {
+      // Gọi hàm login từ context
+      await login(loginForm.email, loginForm.password);
+      navigate('/dashboard');
+    } catch (err: any) {
+      if (err.response?.status === 401) {
+        setError('Email hoặc mật khẩu không đúng.');
+      } else if (err.response?.status === 403 && err.response?.data?.mfa_required) {
+        // MFA is required
+        setShowMfa(true);
+        setMfaToken(err.response.data.mfa_token);
+      } else {
+        setError('Đã xảy ra lỗi khi đăng nhập. Vui lòng thử lại sau.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  // Handle MFA verification
+  const handleMfaVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    
+    try {
+      // Call MFA verification API here
+      // In a real implementation, you would call authService.verifyMfa
+      // For example: await authService.verifyMfa({ code: mfaCode, mfaToken });
+      navigate('/dashboard');
+    } catch (err) {
+      setError('Mã xác thực không hợp lệ. Vui lòng thử lại.');
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  // Handle register input changes
+  const handleRegisterChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { id, value, type, checked } = e.target;
+    const fieldName = id.replace('register', '');
+    
+    // Convert the first letter to lowercase
+    const camelCaseFieldName = fieldName.charAt(0).toLowerCase() + fieldName.slice(1);
+    
+    setRegisterForm({
+      ...registerForm,
+      [camelCaseFieldName]: type === 'checkbox' ? checked : value
+    });
+    
+    if (id === 'registerPassword') {
+      checkPasswordStrength(value);
+    }
+  };
+  
+  // Handle register submission
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    
+    // Check if passwords match
+    if (registerForm.password !== registerForm.confirmPassword) {
+      setError('Mật khẩu xác nhận không khớp.');
+      return;
+    }
+    
+    setLoading(true);
+    
+    try {
+      // Call register API here
+      // In a real implementation, you would call userService.createUser
+      // For example: await userService.createUser({...});
+      setActiveTab('login');
+      // Show success message
+    } catch (err: any) {
+      if (err.response?.status === 409) {
+        setError('Email này đã được sử dụng.');
+      } else {
+        setError('Đã xảy ra lỗi khi đăng ký. Vui lòng thử lại sau.');
+      }
+    } finally {
+      setLoading(false);
+    }
   };
   
   const checkPasswordStrength = (password: string) => {
@@ -72,8 +184,24 @@ const LoginPage: React.FC = () => {
           {/* Login Tab */}
           {activeTab === 'login' && (
             <form onSubmit={handleLogin}>
+              {error && (
+                <div className="alert alert-danger mb-3">
+                  <Icon.AlertCircle size={16} className="me-2" />
+                  {error}
+                </div>
+              )}
+              
               <div className="form-floating mb-3">
-                <input type="email" className="form-control" id="loginEmail" placeholder="name@example.com" required />
+                <input 
+                  type="email" 
+                  className="form-control" 
+                  id="loginEmail" 
+                  placeholder="name@example.com" 
+                  required 
+                  value={loginForm.email}
+                  onChange={handleLoginChange}
+                  disabled={loading || showMfa}
+                />
                 <label htmlFor="loginEmail">Email</label>
               </div>
               
@@ -84,6 +212,9 @@ const LoginPage: React.FC = () => {
                   id="loginPassword" 
                   placeholder="Password" 
                   required 
+                  value={loginForm.password}
+                  onChange={handleLoginChange}
+                  disabled={loading || showMfa}
                 />
                 <label htmlFor="loginPassword">Mật khẩu</label>
                 <span 
@@ -94,9 +225,34 @@ const LoginPage: React.FC = () => {
                 </span>
               </div>
               
+              {showMfa && (
+                <div className="form-floating mb-3">
+                  <input 
+                    type="text" 
+                    className="form-control" 
+                    id="mfaCode" 
+                    placeholder="000000" 
+                    required 
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value)}
+                    disabled={loading}
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                  />
+                  <label htmlFor="mfaCode">Mã xác thực (6 ký tự)</label>
+                </div>
+              )}
+              
               <div className="d-flex justify-content-between align-items-center mb-4">
                 <div className="form-check">
-                  <input className="form-check-input" type="checkbox" id="rememberMe" />
+                  <input 
+                    className="form-check-input" 
+                    type="checkbox" 
+                    id="rememberMe" 
+                    checked={loginForm.rememberMe}
+                    onChange={handleLoginChange}
+                    disabled={loading || showMfa}
+                  />
                   <label className="form-check-label" htmlFor="rememberMe">
                     Ghi nhớ đăng nhập
                   </label>
@@ -104,7 +260,26 @@ const LoginPage: React.FC = () => {
                 <a href="#" className="link-primary text-decoration-none">Quên mật khẩu?</a>
               </div>
               
-              <button type="submit" className="btn btn-primary w-100 py-2">Đăng Nhập</button>
+              {showMfa ? (
+                <button 
+                  type="button" 
+                  className="btn btn-primary w-100 py-2"
+                  onClick={handleMfaVerify}
+                  disabled={loading || mfaCode.length < 6}
+                >
+                  {loading && <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>}
+                  Xác nhận
+                </button>
+              ) : (
+                <button 
+                  type="submit" 
+                  className="btn btn-primary w-100 py-2"
+                  disabled={loading}
+                >
+                  {loading && <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>}
+                  Đăng Nhập
+                </button>
+              )}
               
               <div className="auth-divider mt-4">hoặc</div>
               
