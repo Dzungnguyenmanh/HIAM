@@ -90,6 +90,18 @@ const Sidebar = ({ collapsed }: SidebarProps) => {
           {!collapsed && <span className="ml-3">Vai trò</span>}
         </NavLink>
         
+        <NavLink 
+          to="/permissions" 
+          className={({ isActive }) => `
+            flex items-center px-4 py-2 my-1 text-sm font-medium rounded-md transition-colors
+            ${isActive ? 'bg-primary-50 dark:bg-primary-900 text-primary-600 dark:text-primary-300' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}
+            ${collapsed ? 'justify-center' : ''}
+          `}
+        >
+          <Icon.Key size={collapsed ? 20 : 18} />
+          {!collapsed && <span className="ml-3">Quyền truy cập</span>}
+        </NavLink>
+        
         <div className={`mt-6 px-4 py-2 ${collapsed ? 'sr-only' : 'text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider'}`}>
           Bảo mật
         </div>
