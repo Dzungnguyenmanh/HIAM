@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IAM System - Permission Risk Visualization</title>
+    <link href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --critical-color: #dc3545;
+            --high-color: #fd7e14;
+            --medium-color: #ffc107;
+            --low-color: #20c997;
+            --safe-color: #198754;
+            --bg-critical: rgba(220, 53, 69, 0.15);
+            --bg-high: rgba(253, 126, 20, 0.15);
+            --bg-medium: rgba(255, 193, 7, 0.15);
+            --bg-low: rgba(32, 201, 151, 0.15);
+            --bg-safe: rgba(25, 135, 84, 0.15);
+        }
+        
+        body {
+            min-height: 100vh;
+            background-color: var(--bs-dark);
+            color: var(--bs-light);
+        }
+        
+        .risk-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.35em 0.65em;
+            font-size: 0.75em;
+            font-weight: 700;
+            border-radius: 0.375rem;
+            white-space: nowrap;
+            vertical-align: baseline;
+        }
+        
+        .risk-badge-critical {
+            background-color: var(--bg-critical);
+            color: var(--critical-color);
+        }
+        
+        .risk-badge-high {
+            background-color: var(--bg-high);
+            color: var(--high-color);
+        }
+        
+        .risk-badge-medium {
+            background-color: var(--bg-medium);
+            color: var(--medium-color);
+        }
+        
+        .risk-badge-low {
+            background-color: var(--bg-low);
+            color: var(--low-color);
+        }
+        
+        .risk-badge-safe {
+            background-color: var(--bg-safe);
+            color: var(--safe-color);
+        }
+        
+        .risk-icon {
+            margin-right: 0.25rem;
+        }
+        
+        .permission-card {
+            transition: all 0.3s ease;
+        }
+        
+        .permission-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+        }
+        
+        .stats-card {
+            border: none;
+            border-radius: 0.5rem;
+            transition: all 0.3s ease;
+        }
+        
+        .stats-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .stats-card-critical {
+            background-color: var(--bg-critical);
+            border-left: 5px solid var(--critical-color);
+        }
+        
+        .stats-card-high {
+            background-color: var(--bg-high);
+            border-left: 5px solid var(--high-color);
+        }
+        
+        .stats-card-medium {
+            background-color: var(--bg-medium);
+            border-left: 5px solid var(--medium-color);
+        }
+        
+        .stats-card-low {
+            background-color: var(--bg-low);
+            border-left: 5px solid var(--low-color);
+        }
+        
+        .stats-card-safe {
+            background-color: var(--bg-safe);
+            border-left: 5px solid var(--safe-color);
+        }
+        
+        .permission-description {
+            font-size: 0.875rem;
+            color: var(--bs-gray-400);
+        }
+        
+        .navbar {
+            background-color: var(--bs-gray-900);
+        }
+        
+        .main-content {
+            padding-top: 1rem;
+        }
+        
+        .risk-score-gauge {
+            width: 100%;
+            height: 1rem;
+            background-color: var(--bs-gray-800);
+            border-radius: 0.5rem;
+            overflow: hidden;
+            margin-bottom: 1rem;
+        }
+        
+        .risk-score-fill {
+            height: 100%;
+            transition: width 0.5s ease;
+        }
+        
+        .risk-score-critical {
+            background-color: var(--critical-color);
+        }
+        
+        .risk-score-high {
+            background-color: var(--high-color);
+        }
+        
+        .risk-score-medium {
+            background-color: var(--medium-color);
+        }
+        
+        .risk-score-low {
+            background-color: var(--low-color);
+        }
+        
+        .risk-score-safe {
+            background-color: var(--safe-color);
+        }
+        
+        .form-switch .form-check-input:checked {
+            background-color: var(--bs-primary);
+            border-color: var(--bs-primary);
+        }
+        
+        .form-switch .form-check-input:focus {
+            box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+        }
+        
+        .filters-container {
+            background-color: var(--bs-gray-800);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .loading-spinner {
+            width: 3rem;
+            height: 3rem;
+        }
+
+        .scroll-container {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <nav class="col-md-3 col-lg-2 d-md-block bg-dark sidebar">
+                <div class="position-sticky pt-3">
+                    <div class="d-flex align-items-center pb-3 mb-3 border-bottom">
+                        <h6 class="fw-bold text-light mb-0">IAM System</h6>
+                    </div>
+                    <ul class="nav flex-column">
+                        <li class="nav-item">
+                            <a class="nav-link text-light" href="#">
+                                <i class="bi bi-speedometer2 me-2"></i>
+                                Dashboard
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-light" href="#">
+                                <i class="bi bi-people me-2"></i>
+                                Users
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-light" href="#">
+                                <i class="bi bi-person-badge me-2"></i>
+                                Roles
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link active text-primary" href="#">
+                                <i class="bi bi-shield-lock me-2"></i>
+                                Permissions
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-light" href="#">
+                                <i class="bi bi-fingerprint me-2"></i>
+                                Multi-Factor Auth
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-light" href="#">
+                                <i class="bi bi-graph-up me-2"></i>
+                                Audit Logs
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-light" href="#">
+                                <i class="bi bi-gear me-2"></i>
+                                Settings
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+
+            <!-- Main content -->
+            <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 main-content">
+                <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pb-2 mb-3 border-bottom">
+                    <h2>Permission Management</h2>
+                    <div class="btn-toolbar mb-2 mb-md-0">
+                        <div class="btn-group me-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary">Export</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary">Print</button>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary">
+                            <i class="bi bi-plus"></i>
+                            Add Permission
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Risk score overview -->
+                <div class="row mb-4" id="risk-stats-container">
+                    <div class="col-12 text-center">
+                        <div class="spinner-border loading-spinner text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="filters-container">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Filter by Risk Level</label>
+                            <select class="form-select" id="risk-level-filter">
+                                <option value="all">All Risk Levels</option>
+                                <option value="critical">Critical</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                                <option value="safe">Safe</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Filter by Category</label>
+                            <select class="form-select" id="category-filter">
+                                <option value="all">All Categories</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Filter by Status</label>
+                            <select class="form-select" id="status-filter">
+                                <option value="all">All Status</option>
+                                <option value="granted">Granted</option>
+                                <option value="not-granted">Not Granted</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Permissions list -->
+                <div class="row scroll-container" id="permissions-container">
+                    <div class="col-12 text-center">
+                        <div class="spinner-border loading-spinner text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Fetch permissions data
+            fetchPermissions();
+            fetchPermissionStats();
+
+            // Set up filter event listeners
+            document.getElementById('risk-level-filter').addEventListener('change', filterPermissions);
+            document.getElementById('category-filter').addEventListener('change', filterPermissions);
+            document.getElementById('status-filter').addEventListener('change', filterPermissions);
+        });
+
+        let allPermissions = [];
+        let categories = new Set();
+
+        function fetchPermissions() {
+            fetch('/api/permissions')
+                .then(response => response.json())
+                .then(data => {
+                    allPermissions = data.permissions;
+                    // Extract unique categories
+                    allPermissions.forEach(permission => {
+                        categories.add(permission.category);
+                    });
+
+                    // Populate category filter
+                    const categoryFilter = document.getElementById('category-filter');
+                    categories.forEach(category => {
+                        const option = document.createElement('option');
+                        option.value = category;
+                        option.textContent = category;
+                        categoryFilter.appendChild(option);
+                    });
+
+                    // Display permissions
+                    displayPermissions(allPermissions);
+                })
+                .catch(error => {
+                    console.error('Error fetching permissions:', error);
+                    document.getElementById('permissions-container').innerHTML = `
+                        <div class="col-12">
+                            <div class="alert alert-danger" role="alert">
+                                Failed to load permissions. Please try again later.
+                            </div>
+                        </div>
+                    `;
+                });
+        }
+
+        function fetchPermissionStats() {
+            fetch('/api/permissions/stats')
+                .then(response => response.json())
+                .then(stats => {
+                    displayPermissionStats(stats);
+                })
+                .catch(error => {
+                    console.error('Error fetching permission stats:', error);
+                    document.getElementById('risk-stats-container').innerHTML = `
+                        <div class="col-12">
+                            <div class="alert alert-danger" role="alert">
+                                Failed to load risk statistics. Please try again later.
+                            </div>
+                        </div>
+                    `;
+                });
+        }
+
+        function displayPermissionStats(stats) {
+            const container = document.getElementById('risk-stats-container');
+            
+            // Calculate percentages for the gauge
+            const scorePercentage = Math.min((stats.score / 300) * 100, 100); // Normalize to 100%
+            
+            // Determine risk color for overall score
+            let scoreRiskClass = 'risk-score-safe';
+            if (stats.riskScore === 'critical') {
+                scoreRiskClass = 'risk-score-critical';
+            } else if (stats.riskScore === 'high') {
+                scoreRiskClass = 'risk-score-high';
+            } else if (stats.riskScore === 'medium') {
+                scoreRiskClass = 'risk-score-medium';
+            } else if (stats.riskScore === 'low') {
+                scoreRiskClass = 'risk-score-low';
+            }
+
+            container.innerHTML = `
+                <div class="col-12 mb-4">
+                    <div class="card bg-dark p-3">
+                        <h5 class="card-title">Current Permission Risk Score: <span class="fw-bold risk-badge risk-badge-${stats.riskScore}">${stats.riskScore.toUpperCase()}</span></h5>
+                        <div class="risk-score-gauge">
+                            <div class="risk-score-fill ${scoreRiskClass}" style="width: ${scorePercentage}%"></div>
+                        </div>
+                        <p class="card-text">You have granted ${stats.granted} out of ${stats.total} available permissions.</p>
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <div class="card stats-card stats-card-critical">
+                        <div class="card-body">
+                            <h5 class="card-title">Critical Risk</h5>
+                            <h2>${stats.byRiskLevel.critical.granted}/${stats.byRiskLevel.critical.total}</h2>
+                            <p class="text-danger">
+                                ${stats.byRiskLevel.critical.granted > 0 ? 'Warning: Critical permissions granted!' : 'No critical permissions granted.'}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <div class="card stats-card stats-card-high">
+                        <div class="card-body">
+                            <h5 class="card-title">High Risk</h5>
+                            <h2>${stats.byRiskLevel.high.granted}/${stats.byRiskLevel.high.total}</h2>
+                            <p>High risk permissions should be limited</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-3">
+                    <div class="card stats-card stats-card-medium">
+                        <div class="card-body">
+                            <h5 class="card-title">Medium Risk</h5>
+                            <h2>${stats.byRiskLevel.medium.granted}/${stats.byRiskLevel.medium.total}</h2>
+                            <p>Monitor medium risk permissions usage</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <div class="card stats-card stats-card-low">
+                        <div class="card-body">
+                            <h5 class="card-title">Low Risk</h5>
+                            <h2>${stats.byRiskLevel.low.granted}/${stats.byRiskLevel.low.total}</h2>
+                            <p>Low risk permissions are generally safe</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <div class="card stats-card stats-card-safe">
+                        <div class="card-body">
+                            <h5 class="card-title">Safe</h5>
+                            <h2>${stats.byRiskLevel.safe.granted}/${stats.byRiskLevel.safe.total}</h2>
+                            <p>Safe permissions pose minimal risk</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function displayPermissions(permissions) {
+            const container = document.getElementById('permissions-container');
+            
+            if (permissions.length === 0) {
+                container.innerHTML = `
+                    <div class="col-12">
+                        <div class="alert alert-info" role="alert">
+                            No permissions found matching your filters.
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '';
+            
+            permissions.forEach(permission => {
+                // Create risk badge based on risk level
+                const riskLevel = permission.riskLevel;
+                let riskIcon = '';
+                
+                switch (riskLevel) {
+                    case 'critical':
+                        riskIcon = '<i class="bi bi-exclamation-triangle-fill risk-icon"></i>';
+                        break;
+                    case 'high':
+                        riskIcon = '<i class="bi bi-exclamation-triangle risk-icon"></i>';
+                        break;
+                    case 'medium':
+                        riskIcon = '<i class="bi bi-exclamation-circle risk-icon"></i>';
+                        break;
+                    case 'low':
+                        riskIcon = '<i class="bi bi-info-circle risk-icon"></i>';
+                        break;
+                    case 'safe':
+                        riskIcon = '<i class="bi bi-shield-check risk-icon"></i>';
+                        break;
+                }
+                
+                html += `
+                    <div class="col-md-6 col-lg-4 mb-3">
+                        <div class="card permission-card bg-dark">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <span class="risk-badge risk-badge-${riskLevel}">
+                                        ${riskIcon}
+                                        ${riskLevel.charAt(0).toUpperCase() + riskLevel.slice(1)} Risk
+                                    </span>
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" id="permission-${permission.id}" 
+                                            ${permission.isGranted ? 'checked' : ''} 
+                                            data-permission-id="${permission.id}" 
+                                            onchange="togglePermission(this)">
+                                    </div>
+                                </div>
+                                <h5 class="card-title">${permission.name}</h5>
+                                <p class="permission-description">${permission.description}</p>
+                                <span class="badge bg-secondary">${permission.category}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        function filterPermissions() {
+            const riskLevel = document.getElementById('risk-level-filter').value;
+            const category = document.getElementById('category-filter').value;
+            const status = document.getElementById('status-filter').value;
+            
+            let filteredPermissions = [...allPermissions];
+            
+            // Filter by risk level
+            if (riskLevel !== 'all') {
+                filteredPermissions = filteredPermissions.filter(permission => 
+                    permission.riskLevel === riskLevel
+                );
+            }
+            
+            // Filter by category
+            if (category !== 'all') {
+                filteredPermissions = filteredPermissions.filter(permission => 
+                    permission.category === category
+                );
+            }
+            
+            // Filter by status
+            if (status === 'granted') {
+                filteredPermissions = filteredPermissions.filter(permission => 
+                    permission.isGranted === true
+                );
+            } else if (status === 'not-granted') {
+                filteredPermissions = filteredPermissions.filter(permission => 
+                    permission.isGranted === false
+                );
+            }
+            
+            displayPermissions(filteredPermissions);
+        }
+
+        function togglePermission(checkbox) {
+            const permissionId = checkbox.dataset.permissionId;
+            const granted = checkbox.checked;
+            
+            fetch(`/api/permissions/${permissionId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    isGranted: granted
+                }),
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Update the permission in our local array
+                    const index = allPermissions.findIndex(p => p.id === permissionId);
+                    if (index !== -1) {
+                        allPermissions[index].isGranted = granted;
+                    }
+                    
+                    // Update the stats display
+                    fetchPermissionStats();
+                }
+            })
+            .catch(error => {
+                console.error('Error updating permission:', error);
+                // Revert checkbox state on error
+                checkbox.checked = !granted;
+                alert('Failed to update permission status. Please try again.');
+            });
+        }
+    </script>
+    
+    <!-- Bootstrap icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+</body>
+</html>
