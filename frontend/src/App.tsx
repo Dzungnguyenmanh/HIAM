@@ -6,6 +6,7 @@ import DashboardPage from './pages/dashboard/DashboardPage';
 import UsersPage from './pages/users/UsersPage';
 import RolesPage from './pages/roles/RolesPage';
 import MfaPage from './pages/mfa/MfaPage';
+import PermissionsPage from './pages/permissions/PermissionsPage';
 import Layout from './components/layout/Layout';
 
 // Component bao bọc để kiểm tra xác thực
