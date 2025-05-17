@@ -1,6 +1,5 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import './App.css';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import LoginPage from './pages/auth/LoginPage';
 import DashboardPage from './pages/dashboard/DashboardPage';
@@ -10,11 +9,18 @@ import MfaPage from './pages/mfa/MfaPage';
 import Layout from './components/layout/Layout';
 
 // Component bao bọc để kiểm tra xác thực
-const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, loading } = useAuth();
   
   if (loading) {
-    return <div className="loading-container">Đang tải...</div>;
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-light-background dark:bg-dark-background">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-500 mb-4"></div>
+          <p className="text-light-text dark:text-dark-text">Đang tải...</p>
+        </div>
+      </div>
+    );
   }
   
   if (!isAuthenticated) {
@@ -24,7 +30,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>;
 };
 
-const AppRoutes: React.FC = () => {
+const AppRoutes = () => {
   const { isAuthenticated } = useAuth();
   
   return (
@@ -52,11 +58,13 @@ const AppRoutes: React.FC = () => {
   );
 };
 
-const App: React.FC = () => {
+const App = () => {
   return (
     <AuthProvider>
       <Router>
-        <AppRoutes />
+        <div className="min-h-screen bg-light-background dark:bg-dark-background text-light-text dark:text-dark-text">
+          <AppRoutes />
+        </div>
       </Router>
     </AuthProvider>
   );

@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
-import './Layout.css';
 
-const Layout: React.FC = () => {
+const Layout = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const toggleSidebar = () => {
@@ -12,14 +11,14 @@ const Layout: React.FC = () => {
   };
 
   return (
-    <div className={`iam-container ${sidebarCollapsed ? 'iam-sidebar-collapsed' : ''}`}>
+    <div className="flex h-screen bg-light-background dark:bg-dark-background">
       <Sidebar collapsed={sidebarCollapsed} />
-      <Topbar toggleSidebar={toggleSidebar} />
-      <main className="iam-content">
-        <div className="container-fluid py-4">
+      <div className={`flex-1 flex flex-col transition-all duration-300 ${sidebarCollapsed ? 'ml-16' : 'ml-64'}`}>
+        <Topbar toggleSidebar={toggleSidebar} />
+        <main className="flex-1 overflow-auto p-4">
           <Outlet />
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 };
