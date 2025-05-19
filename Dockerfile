@@ -1,5 +1,5 @@
 # Backend Dockerfile - Multi-stage build for Go services
-FROM golang:1.22-alpine AS backend-builder
+FROM golang:1.23-alpine AS backend-builder
 
 WORKDIR /app
 

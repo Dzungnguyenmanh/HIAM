@@ -2,18 +2,7 @@ version: '3.8'
 
 services:
   # Frontend service
-  frontend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: frontend
-    ports:
-      - "80:80"
-    depends_on:
-      - api-gateway
-    restart: unless-stopped
-    networks:
-      - app-network
+
 
   # API Gateway
   api-gateway:
@@ -25,8 +14,8 @@ services:
       - "8080:8080"
     command: ["./auth-service", "--mode=gateway"]
     environment:
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/usermanagement
-      - REDIS_URL=redis://redis:6379
+      - DATABASE_URL=postgresql://postgres:postgres@db:5433/usermanagement
+      - REDIS_URL=redis://redis:6399
       - DEFAULT_ADMIN_PASSWORD=Admin@123
       - JWT_SECRET=change-this-in-production
       - AUTH_SERVICE_URL=http://auth-service:8081
@@ -50,7 +39,7 @@ services:
       target: backend
     command: ["./migrator"]
     environment:
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/usermanagement
+      - DATABASE_URL=postgresql://postgres:postgres@db:5433/usermanagement
     depends_on:
       - db
     networks:
@@ -64,8 +53,8 @@ services:
       target: backend
     command: ["./auth-service"]
     environment:
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/usermanagement
-      - REDIS_URL=redis://redis:6379
+      - DATABASE_URL=postgresql://postgres:postgres@db:5433/usermanagement
+      - REDIS_URL=redis://redis:6399
       - JWT_SECRET=change-this-in-production
       - SERVICE_PORT=8081
     ports:
@@ -86,8 +75,8 @@ services:
       target: backend
     command: ["./user-service"]
     environment:
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/usermanagement
-      - REDIS_URL=redis://redis:6379
+      - DATABASE_URL=postgresql://postgres:postgres@db:5433/usermanagement
+      - REDIS_URL=redis://redis:6399
       - SERVICE_PORT=8082
     ports:
       - "8082:8082"
@@ -107,8 +96,8 @@ services:
       target: backend
     command: ["./role-service"]
     environment:
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/usermanagement
-      - REDIS_URL=redis://redis:6379
+      - DATABASE_URL=postgresql://postgres:postgres@db:5433/usermanagement
+      - REDIS_URL=redis://redis:6399
       - SERVICE_PORT=8083
     ports:
       - "8083:8083"
@@ -128,8 +117,8 @@ services:
       target: backend
     command: ["./mfa-service"]
     environment:
-      - DATABASE_URL=postgresql://postgres:postgres@db:5432/usermanagement
-      - REDIS_URL=redis://redis:6379
+      - DATABASE_URL=postgresql://postgres:postgres@db:5433/usermanagement
+      - REDIS_URL=redis://redis:6399
       - SERVICE_PORT=8084
     ports:
       - "8084:8084"
@@ -151,7 +140,7 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "5433:5433"
     restart: unless-stopped
     networks:
       - app-network
@@ -165,7 +154,7 @@ services:
   redis:
     image: redis:alpine
     ports:
-      - "6379:6379"
+      - "6399:6399"
     volumes:
       - redis_data:/data
     restart: unless-stopped
